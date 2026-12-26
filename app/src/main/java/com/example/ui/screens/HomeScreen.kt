@@ -1,15 +1,11 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,10 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.VideoEntity
@@ -45,6 +38,7 @@ import com.example.ui.components.KiddoBrandHeader
 import com.example.ui.components.KiddoSearchBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.VideoCard
+import com.example.ui.components.WelcomeHeroCard
 import com.example.ui.viewmodel.LibraryUiState
 
 @Composable
@@ -379,125 +373,6 @@ fun HomeScreen(
                     }
                     repeat(chunkSize - rowVideos.size) {
                         Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WelcomeHeroCard(
-    hasVideos: Boolean,
-    isWideScreen: Boolean,
-    onExploreClick: () -> Unit,
-    onAddClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.outline)
-    ) {
-        if (isWideScreen) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .height(196.dp)
-                        .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_hero_welcome),
-                        contentDescription = "Friendly KiddoFlix TV mascot and bear waving",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (hasVideos) "Pick a show to play!" else "Welcome to KiddoFlix!",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = colors.onSurface
-                    )
-                    Text(
-                        text = "Calm, ad-free videos curated by parents",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Surface(
-                        onClick = if (hasVideos) onExploreClick else onAddClick,
-                        shape = RoundedCornerShape(18.dp),
-                        color = colors.primary,
-                        modifier = Modifier.testTag("hero_cta_button")
-                    ) {
-                        Text(
-                            text = if (hasVideos) "Browse" else "Add First",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.onPrimary,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
-                        )
-                    }
-                }
-            }
-        } else {
-            Column {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(2.2f)
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_hero_welcome),
-                        contentDescription = "Friendly KiddoFlix TV mascot and bear waving",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (hasVideos) "Pick a show to play!" else "Welcome to KiddoFlix!",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.onSurface
-                        )
-                        Text(
-                            text = "Calm, ad-free videos curated by parents",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Surface(
-                        onClick = if (hasVideos) onExploreClick else onAddClick,
-                        shape = RoundedCornerShape(18.dp),
-                        color = colors.primary,
-                        modifier = Modifier.testTag("hero_cta_button")
-                    ) {
-                        Text(
-                            text = if (hasVideos) "Browse" else "Add First",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.onPrimary,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
-                        )
                     }
                 }
             }
