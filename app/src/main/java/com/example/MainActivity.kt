@@ -365,6 +365,8 @@ private fun KiddoFlixRoot(
     val addError by parentViewModel.addError.collectAsStateWithLifecycle()
     val isVerifyingChannel by parentViewModel.isVerifyingChannel.collectAsStateWithLifecycle()
     val channelError by parentViewModel.channelError.collectAsStateWithLifecycle()
+    val updateState by parentViewModel.updateState.collectAsStateWithLifecycle()
+    val repoConfigError by parentViewModel.repoConfigError.collectAsStateWithLifecycle()
 
     LaunchedEffect(parentState.feedbackMessage) {
         parentState.feedbackMessage?.let { msg ->
@@ -703,6 +705,11 @@ private fun KiddoFlixRoot(
                                     onUpdateProfile = parentViewModel::updateKidProfile,
                                     onDeleteProfile = parentViewModel::deleteKidProfile,
                                     onSetWidgetFavoritesOnly = parentViewModel::setWidgetFavoritesOnly,
+                                    updateState = updateState,
+                                    repoConfigError = repoConfigError,
+                                    onSaveGithubRepo = parentViewModel::saveGithubUpdateRepo,
+                                    onCheckForUpdate = parentViewModel::checkForAppUpdate,
+                                    onClearRepoError = parentViewModel::clearRepoConfigError,
                                     onChangePin = parentViewModel::setupNewPin,
                                     onClearHistory = parentViewModel::clearWatchHistory
                                 )

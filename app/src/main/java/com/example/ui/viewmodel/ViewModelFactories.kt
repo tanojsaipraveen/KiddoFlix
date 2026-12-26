@@ -20,6 +20,7 @@ class KiddoFlixViewModelFactory(
                     app.downloadRepository,
                     app.parentPreferences,
                     app.youTubeKidsBrowseClient,
+                    app.gitHubUpdateClient,
                     onWidgetConfigChanged = {
                         com.example.widget.KiddoFlixWidgetUpdater.notifyDataChanged(app)
                     }

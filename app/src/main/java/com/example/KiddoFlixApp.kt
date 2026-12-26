@@ -4,6 +4,7 @@ import android.app.Application
 import com.example.data.local.KiddoFlixDatabase
 import com.example.data.media.LocalVideoImporter
 import com.example.data.preferences.ParentPreferencesRepository
+import com.example.data.remote.GitHubUpdateClient
 import com.example.data.remote.YouTubeKidsBrowseClient
 import com.example.data.remote.YouTubeOEmbedClient
 import com.example.data.repository.DownloadRepository
@@ -27,12 +28,15 @@ class KiddoFlixApp : Application() {
         private set
     lateinit var youTubeKidsBrowseClient: YouTubeKidsBrowseClient
         private set
+    lateinit var gitHubUpdateClient: GitHubUpdateClient
+        private set
 
     override fun onCreate() {
         super.onCreate()
         database = KiddoFlixDatabase.getInstance(this)
         val oEmbedClient = YouTubeOEmbedClient()
         youTubeKidsBrowseClient = YouTubeKidsBrowseClient()
+        gitHubUpdateClient = GitHubUpdateClient()
         val importer = LocalVideoImporter(this)
 
         videoRepository = VideoRepository(

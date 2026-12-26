@@ -88,9 +88,11 @@ import com.example.data.local.VideoEntity
 import com.example.data.preferences.CustomKidsChannel
 import com.example.data.preferences.ThemeMode
 import com.example.data.remote.KidsBrowseCategory
+import com.example.ui.components.AppUpdatesCard
 import com.example.ui.components.ManageKidProfilesCard
 import com.example.ui.components.TrustedChannelsCard
 import com.example.ui.components.VideoThumbnailImage
+import com.example.ui.viewmodel.AppUpdateUiState
 import com.example.ui.viewmodel.ParentUiState
 import com.example.util.categoryVisual
 import com.example.util.formatClockTime
@@ -138,6 +140,11 @@ fun ParentDashboardScreen(
     onUpdateProfile: (KidProfileEntity, String, String, String, Int) -> Unit = { _, _, _, _, _ -> },
     onDeleteProfile: (KidProfileEntity) -> Unit = {},
     onSetWidgetFavoritesOnly: (Boolean) -> Unit = {},
+    updateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    repoConfigError: String? = null,
+    onSaveGithubRepo: (String) -> Unit = {},
+    onCheckForUpdate: (String) -> Unit = {},
+    onClearRepoError: () -> Unit = {},
     onChangePin: (String) -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
@@ -542,6 +549,19 @@ fun ParentDashboardScreen(
                 onAddCustomChannel = onAddCustomChannel,
                 onRemoveCustomChannel = onRemoveCustomChannel,
                 onClearError = onClearChannelError
+            )
+        }
+
+        // App Updates (GitHub Releases)
+        item(key = "app_updates") {
+            AppUpdatesCard(
+                savedRepo = settings.githubUpdateRepo,
+                lastCheckMs = settings.lastUpdateCheckMs,
+                updateState = updateState,
+                repoError = repoConfigError,
+                onSaveRepo = onSaveGithubRepo,
+                onCheckForUpdate = onCheckForUpdate,
+                onClearRepoError = onClearRepoError
             )
         }
 

@@ -69,7 +69,9 @@ data class ParentSettings(
     val hiddenBuiltInChannelIds: Set<String> = emptySet(),
     val activeProfileId: Long = 1L,
     val profileWatchedSeconds: Map<Long, Int> = emptyMap(),
-    val widgetFavoritesOnly: Boolean = false
+    val widgetFavoritesOnly: Boolean = false,
+    val githubUpdateRepo: String = "",
+    val lastUpdateCheckMs: Long = 0L
 ) {
     val isPinLockedOut: Boolean
         get() = pinLockoutUntilMs > System.currentTimeMillis()
@@ -141,6 +143,8 @@ class ParentPreferencesRepository(private val context: Context) {
         val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         val PROFILE_WATCHED_JSON = stringPreferencesKey("profile_watched_seconds_json")
         val WIDGET_FAVORITES_ONLY = booleanPreferencesKey("widget_favorites_only")
+        val GITHUB_UPDATE_REPO = stringPreferencesKey("github_update_repo")
+        val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
     }
 
     private val widgetPrefs by lazy {
@@ -178,7 +182,9 @@ class ParentPreferencesRepository(private val context: Context) {
             hiddenBuiltInChannelIds = prefs[Keys.HIDDEN_BUILTIN_CHANNEL_IDS] ?: emptySet(),
             activeProfileId = activeProfileId,
             profileWatchedSeconds = profileMap,
-            widgetFavoritesOnly = prefs[Keys.WIDGET_FAVORITES_ONLY] ?: false
+            widgetFavoritesOnly = prefs[Keys.WIDGET_FAVORITES_ONLY] ?: false,
+            githubUpdateRepo = prefs[Keys.GITHUB_UPDATE_REPO] ?: "",
+            lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L
         )
     }
 
@@ -269,6 +275,18 @@ class ParentPreferencesRepository(private val context: Context) {
             prefs[Keys.WIDGET_FAVORITES_ONLY] = enabled
         }
         widgetPrefs.edit().putBoolean(KEY_WIDGET_FAVORITES_ONLY, enabled).apply()
+    }
+
+    suspend fun setGithubUpdateRepo(repoSlug: String) {
+        context.parentSettingsDataStore.edit { prefs ->
+            prefs[Keys.GITHUB_UPDATE_REPO] = repoSlug.trim()
+        }
+    }
+
+    suspend fun setLastUpdateCheckMs(timestampMs: Long) {
+        context.parentSettingsDataStore.edit { prefs ->
+            prefs[Keys.LAST_UPDATE_CHECK_MS] = timestampMs
+        }
     }
 
     suspend fun setBedtime(

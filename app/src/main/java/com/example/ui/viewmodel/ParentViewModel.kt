@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.local.CategoryEntity
 import com.example.data.local.KidProfileEntity
 import com.example.data.local.PlaylistEntity
@@ -12,6 +13,9 @@ import com.example.data.local.WatchHistoryWithVideo
 import com.example.data.preferences.CustomKidsChannel
 import com.example.data.preferences.ParentPreferencesRepository
 import com.example.data.preferences.ParentSettings
+import com.example.data.remote.GitHubReleaseInfo
+import com.example.data.remote.GitHubUpdateClient
+import com.example.data.remote.GitHubUpdateResult
 import com.example.data.remote.KidsBrowseCategory
 import com.example.data.remote.TrustedKidsChannel
 import com.example.data.remote.YouTubeKidsBrowseClient
@@ -39,6 +43,14 @@ sealed interface PreviewUiState {
     data class Error(val message: String) : PreviewUiState
 }
 
+sealed interface AppUpdateUiState {
+    data object Idle : AppUpdateUiState
+    data object Checking : AppUpdateUiState
+    data class UpToDate(val latestTag: String, val releaseUrl: String) : AppUpdateUiState
+    data class UpdateAvailable(val release: GitHubReleaseInfo) : AppUpdateUiState
+    data class Error(val message: String) : AppUpdateUiState
+}
+
 data class ParentUiState(
     val isUnlocked: Boolean = false,
     val settings: ParentSettings = ParentSettings(),
@@ -60,6 +72,7 @@ class ParentViewModel(
     private val downloadRepository: DownloadRepository,
     private val parentPreferences: ParentPreferencesRepository,
     private val browseClient: YouTubeKidsBrowseClient,
+    private val gitHubUpdateClient: GitHubUpdateClient = GitHubUpdateClient(),
     private val onWidgetConfigChanged: () -> Unit = {}
 ) : ViewModel() {
 
@@ -81,6 +94,12 @@ class ParentViewModel(
 
     private val _channelError = MutableStateFlow<String?>(null)
     val channelError: StateFlow<String?> = _channelError.asStateFlow()
+
+    private val _updateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
+    val updateState: StateFlow<AppUpdateUiState> = _updateState.asStateFlow()
+
+    private val _repoConfigError = MutableStateFlow<String?>(null)
+    val repoConfigError: StateFlow<String?> = _repoConfigError.asStateFlow()
 
     private val activeProfileIdFlow = parentPreferences.settings
         .map { it.activeProfileId }
@@ -576,6 +595,55 @@ class ParentViewModel(
                 "Home widget set to Favorites Only"
             } else {
                 "Home widget set to All Videos"
+            }
+        }
+    }
+
+    fun clearRepoConfigError() {
+        _repoConfigError.value = null
+    }
+
+    fun saveGithubUpdateRepo(rawInput: String) {
+        val slug = GitHubUpdateClient.parseRepoSlug(rawInput)
+        if (slug == null) {
+            _repoConfigError.value = "Use owner/repo or https://github.com/owner/repo"
+            return
+        }
+        viewModelScope.launch {
+            parentPreferences.setGithubUpdateRepo(slug)
+            _repoConfigError.value = null
+            _updateState.value = AppUpdateUiState.Idle
+            _feedbackMessage.value = "Saved GitHub repo: $slug"
+        }
+    }
+
+    fun checkForAppUpdate(pendingRepoInput: String? = null) {
+        viewModelScope.launch {
+            val candidate = pendingRepoInput?.takeIf { it.isNotBlank() }
+                ?: uiState.value.settings.githubUpdateRepo
+            val slug = GitHubUpdateClient.parseRepoSlug(candidate)
+            if (slug == null) {
+                _repoConfigError.value = "Enter a valid GitHub repo (owner/repo) first."
+                return@launch
+            }
+            if (slug != uiState.value.settings.githubUpdateRepo) {
+                parentPreferences.setGithubUpdateRepo(slug)
+            }
+            _repoConfigError.value = null
+            _updateState.value = AppUpdateUiState.Checking
+
+            when (val result = gitHubUpdateClient.checkLatestRelease(slug, BuildConfig.VERSION_NAME)) {
+                is GitHubUpdateResult.UpdateAvailable -> {
+                    parentPreferences.setLastUpdateCheckMs(System.currentTimeMillis())
+                    _updateState.value = AppUpdateUiState.UpdateAvailable(result.release)
+                }
+                is GitHubUpdateResult.UpToDate -> {
+                    parentPreferences.setLastUpdateCheckMs(System.currentTimeMillis())
+                    _updateState.value = AppUpdateUiState.UpToDate(result.latestTag, result.releaseUrl)
+                }
+                is GitHubUpdateResult.Error -> {
+                    _updateState.value = AppUpdateUiState.Error(result.message)
+                }
             }
         }
     }

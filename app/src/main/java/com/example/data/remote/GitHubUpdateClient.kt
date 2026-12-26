@@ -1,0 +1,246 @@
+package com.example.data.remote
+
+import com.example.util.NetworkSecurity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.ResponseBody
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.URI
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
+
+data class GitHubReleaseInfo(
+    val tagName: String,
+    val title: String,
+    val releaseNotes: String,
+    val releaseUrl: String,
+    val apkDownloadUrl: String?,
+    val apkName: String?,
+    val apkSizeBytes: Long,
+    val publishedAt: String,
+    val isPreRelease: Boolean
+)
+
+sealed interface GitHubUpdateResult {
+    data class UpdateAvailable(val release: GitHubReleaseInfo, val currentVersion: String) : GitHubUpdateResult
+    data class UpToDate(val latestTag: String, val currentVersion: String, val releaseUrl: String) : GitHubUpdateResult
+    data class Error(val message: String) : GitHubUpdateResult
+}
+
+/**
+ * Keyless GitHub Releases update checker for public repositories.
+ * Validates repo slugs, bounds response reads, and only exposes verified
+ * HTTPS GitHub release/asset URLs for browser download via ACTION_VIEW.
+ */
+class GitHubUpdateClient {
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+
+    suspend fun checkLatestRelease(
+        repoInput: String,
+        currentVersion: String
+    ): GitHubUpdateResult = withContext(Dispatchers.IO) {
+        val slug = parseRepoSlug(repoInput)
+            ?: return@withContext GitHubUpdateResult.Error(
+                "Enter a valid GitHub repository like owner/repo or https://github.com/owner/repo."
+            )
+
+        val apiUrl = "https://api.github.com/repos/$slug/releases/latest"
+        if (!NetworkSecurity.isSafePublicHttpsUrl(apiUrl, resolveDns = true)) {
+            return@withContext GitHubUpdateResult.Error("Unable to reach GitHub safely right now.")
+        }
+
+        val request = Request.Builder()
+            .url(apiUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "KiddoFlix-Android/1.0")
+            .get()
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                when (response.code) {
+                    404 -> return@withContext GitHubUpdateResult.Error(
+                        "No public release found for $slug yet. Publish a release on GitHub or check the repo name."
+                    )
+                    403, 429 -> return@withContext GitHubUpdateResult.Error(
+                        "GitHub rate limit reached. Please wait a bit and try again."
+                    )
+                    !in 200..299 -> return@withContext GitHubUpdateResult.Error(
+                        "GitHub returned HTTP ${response.code}. Please try again later."
+                    )
+                }
+
+                val bodyString = readBoundedBody(response.body)
+                if (bodyString.isBlank()) {
+                    return@withContext GitHubUpdateResult.Error("Received an empty response from GitHub.")
+                }
+
+                val json = JSONObject(bodyString)
+                if (json.optBoolean("draft", false)) {
+                    return@withContext GitHubUpdateResult.Error("Only draft releases exist on GitHub so far.")
+                }
+
+                val tagName = json.optString("tag_name").trim()
+                if (tagName.isEmpty()) {
+                    return@withContext GitHubUpdateResult.Error("Latest GitHub release is missing a version tag.")
+                }
+
+                val releaseUrl = json.optString("html_url").trim()
+                    .takeIf { isAllowedGitHubUrl(it) }
+                    ?: "https://github.com/$slug/releases"
+
+                var apkUrl: String? = null
+                var apkName: String? = null
+                var apkSize = 0L
+                val assets = json.optJSONArray("assets")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val name = asset.optString("name").trim()
+                        val downloadUrl = asset.optString("browser_download_url").trim()
+                        if (name.endsWith(".apk", ignoreCase = true) &&
+                            !name.contains("androidTest", ignoreCase = true) &&
+                            isAllowedGitHubUrl(downloadUrl)
+                        ) {
+                            apkUrl = downloadUrl
+                            apkName = name
+                            apkSize = asset.optLong("size", 0L).coerceAtLeast(0L)
+                            break
+                        }
+                    }
+                }
+
+                val release = GitHubReleaseInfo(
+                    tagName = tagName,
+                    title = json.optString("name").trim().ifBlank { tagName },
+                    releaseNotes = json.optString("body").trim().take(2000),
+                    releaseUrl = releaseUrl,
+                    apkDownloadUrl = apkUrl,
+                    apkName = apkName,
+                    apkSizeBytes = apkSize,
+                    publishedAt = json.optString("published_at").trim(),
+                    isPreRelease = json.optBoolean("prerelease", false)
+                )
+
+                if (isNewerVersion(release.tagName, currentVersion)) {
+                    GitHubUpdateResult.UpdateAvailable(release, currentVersion)
+                } else {
+                    GitHubUpdateResult.UpToDate(release.tagName, currentVersion, release.releaseUrl)
+                }
+            }
+        } catch (_: UnknownHostException) {
+            GitHubUpdateResult.Error("No internet connection. Connect to Wi-Fi and try again.")
+        } catch (_: Exception) {
+            GitHubUpdateResult.Error("Couldn't check GitHub for updates right now. Please try again.")
+        }
+    }
+
+    private fun readBoundedBody(body: ResponseBody?): String {
+        if (body == null) return ""
+        val out = ByteArrayOutputStream()
+        body.byteStream().use { input ->
+            val buf = ByteArray(8 * 1024)
+            var total = 0
+            while (total < MAX_RESPONSE_BYTES) {
+                val read = input.read(buf, 0, minOf(buf.size, MAX_RESPONSE_BYTES - total))
+                if (read == -1) break
+                out.write(buf, 0, read)
+                total += read
+            }
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
+
+    companion object {
+        private const val MAX_RESPONSE_BYTES = 512 * 1024 // 512 KB
+        private val SLUG_PART_REGEX = Regex("^[A-Za-z0-9._-]{1,100}$")
+        private val ALLOWED_GITHUB_HOSTS = setOf("github.com", "www.github.com", "objects.githubusercontent.com")
+
+        /**
+         * Accepts `owner/repo` or `https://github.com/owner/repo` (with optional `.git` or trailing path)
+         * and returns normalized `owner/repo`, or `null` if invalid.
+         */
+        fun parseRepoSlug(rawInput: String): String? {
+            val trimmed = rawInput.trim()
+            if (trimmed.isEmpty()) return null
+
+            val path = if (trimmed.contains("://")) {
+                val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+                if (!uri.scheme.equals("https", ignoreCase = true) &&
+                    !uri.scheme.equals("http", ignoreCase = true)
+                ) {
+                    return null
+                }
+                val host = uri.host?.lowercase()?.trimEnd('.') ?: return null
+                if (host != "github.com" && host != "www.github.com") return null
+                uri.path.orEmpty().trimStart('/')
+            } else {
+                trimmed.trimStart('/')
+            }
+
+            val segments = path.split('/').filter { it.isNotBlank() }
+            if (segments.size < 2) return null
+
+            val owner = segments[0]
+            val repo = segments[1].removeSuffix(".git")
+            if (!isValidSlugPart(owner) || !isValidSlugPart(repo)) return null
+            return "$owner/$repo"
+        }
+
+        private fun isValidSlugPart(part: String): Boolean {
+            if (part == "." || part == "..") return false
+            return SLUG_PART_REGEX.matches(part)
+        }
+
+        /**
+         * Ensures outgoing browser download/release links stay strictly on HTTPS GitHub hosts.
+         */
+        fun isAllowedGitHubUrl(rawUrl: String): Boolean {
+            val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+            if (!uri.scheme.equals("https", ignoreCase = true)) return false
+            if (!uri.userInfo.isNullOrEmpty()) return false
+            val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
+            return host in ALLOWED_GITHUB_HOSTS
+        }
+
+        /**
+         * Returns true when [latestTag] represents a strictly newer version than [currentVersion].
+         * Supports tags like `v1.2.0`, `1.2.3`, `1.10`, and `1.2.0-beta.1`.
+         */
+        fun isNewerVersion(latestTag: String, currentVersion: String): Boolean {
+            val latest = parseVersion(latestTag)
+            val current = parseVersion(currentVersion)
+            val maxLen = maxOf(latest.numbers.size, current.numbers.size)
+            for (i in 0 until maxLen) {
+                val a = latest.numbers.getOrElse(i) { 0 }
+                val b = current.numbers.getOrElse(i) { 0 }
+                if (a != b) return a > b
+            }
+            // Same numeric version: a stable release is newer than a pre-release
+            return !latest.isPreRelease && current.isPreRelease
+        }
+
+        private data class ParsedVersion(val numbers: List<Int>, val isPreRelease: Boolean)
+
+        private fun parseVersion(raw: String): ParsedVersion {
+            val cleaned = raw.trim().removePrefix("v").removePrefix("V")
+            val isPre = cleaned.contains('-')
+            val numericPart = cleaned.substringBefore('-').substringBefore('+')
+            val numbers = numericPart.split('.').mapNotNull { it.trim().toIntOrNull() }
+            return ParsedVersion(
+                numbers = if (numbers.isEmpty()) listOf(0) else numbers,
+                isPreRelease = isPre
+            )
+        }
+    }
+}
