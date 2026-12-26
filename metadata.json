@@ -1,0 +1,6 @@
+{
+  "name": "KiddoFlix",
+  "description": "A safe, playful, offline-first Kids Video Player for preschoolers with curated YouTube embeds, local video imports, authorized background downloads, and a PIN-protected parent dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

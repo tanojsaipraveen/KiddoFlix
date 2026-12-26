@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_play"
+        android:shortcutId="continue_watching"
+        android:shortcutLongLabel="@string/shortcut_continue_long"
+        android:shortcutShortLabel="@string/shortcut_continue_short">
+        <intent
+            android:action="com.example.action.SHORTCUT_CONTINUE"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.kiddoflix.mqkrzp" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_favorite"
+        android:shortcutId="favorites"
+        android:shortcutLongLabel="@string/shortcut_favorites_long"
+        android:shortcutShortLabel="@string/shortcut_favorites_short">
+        <intent
+            android:action="com.example.action.SHORTCUT_FAVORITES"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.kiddoflix.mqkrzp" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_offline"
+        android:shortcutId="offline"
+        android:shortcutLongLabel="@string/shortcut_offline_long"
+        android:shortcutShortLabel="@string/shortcut_offline_short">
+        <intent
+            android:action="com.example.action.SHORTCUT_OFFLINE"
+            android:targetClass="com.example.MainActivity"
+            android:targetPackage="com.aistudio.kiddoflix.mqkrzp" />
+    </shortcut>
+</shortcuts>
