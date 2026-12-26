@@ -246,15 +246,22 @@ fun AppUpdatesCard(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Update available: ${release.tagName}",
+                                        text = if (release.isBranchFallback) {
+                                            "Latest APK on GitHub"
+                                        } else {
+                                            "Update available: ${release.tagName}"
+                                        },
                                         style = MaterialTheme.typography.titleMedium,
                                         color = colors.onSecondaryContainer
                                     )
                                     val sizeLabel = if (release.apkSizeBytes > 0L) {
                                         " • ${formatFileSize(release.apkSizeBytes)}"
                                     } else ""
+                                    val dateLabel = if (release.isBranchFallback && release.publishedAt.length >= 10) {
+                                        " • ${release.publishedAt.take(10)}"
+                                    } else ""
                                     Text(
-                                        text = "${release.title}$sizeLabel",
+                                        text = "${release.title}$sizeLabel$dateLabel",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.onSecondaryContainer.copy(alpha = 0.85f),
                                         maxLines = 1,
@@ -312,7 +319,7 @@ fun AppUpdatesCard(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Notes")
+                                        Text(if (release.isBranchFallback) "Open" else "Notes")
                                     }
                                 }
                             }

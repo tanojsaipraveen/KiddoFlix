@@ -70,7 +70,7 @@ data class ParentSettings(
     val activeProfileId: Long = 1L,
     val profileWatchedSeconds: Map<Long, Int> = emptyMap(),
     val widgetFavoritesOnly: Boolean = false,
-    val githubUpdateRepo: String = "",
+    val githubUpdateRepo: String = ParentPreferencesRepository.DEFAULT_GITHUB_REPO,
     val lastUpdateCheckMs: Long = 0L
 ) {
     val isPinLockedOut: Boolean
@@ -183,7 +183,7 @@ class ParentPreferencesRepository(private val context: Context) {
             activeProfileId = activeProfileId,
             profileWatchedSeconds = profileMap,
             widgetFavoritesOnly = prefs[Keys.WIDGET_FAVORITES_ONLY] ?: false,
-            githubUpdateRepo = prefs[Keys.GITHUB_UPDATE_REPO] ?: "",
+            githubUpdateRepo = prefs[Keys.GITHUB_UPDATE_REPO]?.takeIf { it.isNotBlank() } ?: DEFAULT_GITHUB_REPO,
             lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L
         )
     }
@@ -406,6 +406,7 @@ class ParentPreferencesRepository(private val context: Context) {
         context.parentSettingsDataStore.data.first()[Keys.WIFI_ONLY_DOWNLOADS] ?: true
 
     companion object {
+        const val DEFAULT_GITHUB_REPO = "tanojsaipraveen/KiddoFlix"
         const val MAX_PIN_ATTEMPTS = 5
         const val PIN_LOCKOUT_DURATION_MS = 30_000L
         private const val PBKDF2_PREFIX = "pbkdf2$"

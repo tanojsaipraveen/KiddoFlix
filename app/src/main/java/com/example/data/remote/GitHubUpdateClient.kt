@@ -21,7 +21,8 @@ data class GitHubReleaseInfo(
     val apkName: String?,
     val apkSizeBytes: Long,
     val publishedAt: String,
-    val isPreRelease: Boolean
+    val isPreRelease: Boolean,
+    val isBranchFallback: Boolean = false
 )
 
 sealed interface GitHubUpdateResult {
@@ -69,9 +70,7 @@ class GitHubUpdateClient {
         try {
             client.newCall(request).execute().use { response ->
                 when (response.code) {
-                    404 -> return@withContext GitHubUpdateResult.Error(
-                        "No public release found for $slug yet. Publish a release on GitHub or check the repo name."
-                    )
+                    404 -> return@withContext checkApkDownloadFolder(slug, currentVersion)
                     403, 429 -> return@withContext GitHubUpdateResult.Error(
                         "GitHub rate limit reached. Please wait a bit and try again."
                     )
@@ -145,6 +144,119 @@ class GitHubUpdateClient {
         }
     }
 
+    private fun checkApkDownloadFolder(slug: String, currentVersion: String): GitHubUpdateResult {
+        val contentsUrl = "https://api.github.com/repos/$slug/contents/$APK_DOWNLOAD_FOLDER"
+        if (!NetworkSecurity.isSafePublicHttpsUrl(contentsUrl, resolveDns = true)) {
+            return GitHubUpdateResult.Error("Unable to reach GitHub safely right now.")
+        }
+
+        val request = Request.Builder()
+            .url(contentsUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "KiddoFlix-Android/1.0")
+            .get()
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (response.code == 404) {
+                return GitHubUpdateResult.Error(
+                    "No release or $APK_DOWNLOAD_FOLDER folder found in $slug."
+                )
+            }
+            if (response.code == 403 || response.code == 429) {
+                return GitHubUpdateResult.Error(
+                    "GitHub rate limit reached. Please wait a bit and try again."
+                )
+            }
+            if (!response.isSuccessful) {
+                return GitHubUpdateResult.Error(
+                    "GitHub returned HTTP ${response.code}. Please try again later."
+                )
+            }
+
+            val body = readBoundedBody(response.body)
+            if (body.isBlank()) {
+                return GitHubUpdateResult.Error("Received an empty response from GitHub.")
+            }
+
+            val array = org.json.JSONArray(body)
+            var apkName: String? = null
+            var apkSize = 0L
+            var downloadUrl: String? = null
+            var fileHtmlUrl: String? = null
+
+            for (i in 0 until array.length()) {
+                val entry = array.optJSONObject(i) ?: continue
+                val name = entry.optString("name").trim()
+                if (!name.endsWith(".apk", ignoreCase = true)) continue
+                val rawUrl = entry.optString("download_url").trim()
+                val htmlUrl = entry.optString("html_url").trim()
+                apkName = name
+                apkSize = entry.optLong("size", 0L).coerceAtLeast(0L)
+                downloadUrl = rawUrl.takeIf { isAllowedGitHubUrl(it) }
+                fileHtmlUrl = htmlUrl.takeIf { isAllowedGitHubUrl(it) }
+                break
+            }
+
+            if (apkName == null) {
+                return GitHubUpdateResult.Error("No APK file found in $slug/$APK_DOWNLOAD_FOLDER.")
+            }
+
+            val (commitSummary, commitDate) = fetchLatestFolderCommit(slug)
+            val folderUrl = "https://github.com/$slug/tree/HEAD/$APK_DOWNLOAD_FOLDER"
+            val notes = buildString {
+                if (!commitSummary.isNullOrBlank()) {
+                    append(commitSummary)
+                } else {
+                    append("Latest APK found in $APK_DOWNLOAD_FOLDER.")
+                }
+                append("\nTip: Publish a GitHub Release tag (e.g. v1.1.0) for automatic version checks.")
+            }
+
+            val release = GitHubReleaseInfo(
+                tagName = "APK_DOWNLOAD",
+                title = apkName,
+                releaseNotes = notes,
+                releaseUrl = fileHtmlUrl ?: folderUrl,
+                apkDownloadUrl = downloadUrl ?: fileHtmlUrl ?: folderUrl,
+                apkName = apkName,
+                apkSizeBytes = apkSize,
+                publishedAt = commitDate.orEmpty(),
+                isPreRelease = false,
+                isBranchFallback = true
+            )
+            return GitHubUpdateResult.UpdateAvailable(release, currentVersion)
+        }
+    }
+
+    private fun fetchLatestFolderCommit(slug: String): Pair<String?, String?> {
+        val commitsUrl = "https://api.github.com/repos/$slug/commits?path=$APK_DOWNLOAD_FOLDER&per_page=1"
+        if (!NetworkSecurity.isSafePublicHttpsUrl(commitsUrl, resolveDns = true)) {
+            return null to null
+        }
+        val request = Request.Builder()
+            .url(commitsUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "KiddoFlix-Android/1.0")
+            .get()
+            .build()
+
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null to null
+                val body = readBoundedBody(response.body)
+                val array = org.json.JSONArray(body)
+                val first = array.optJSONObject(0) ?: return@use null to null
+                val commit = first.optJSONObject("commit")
+                val message = commit?.optString("message")?.lineSequence()?.firstOrNull()?.trim()?.take(180)
+                val date = commit?.optJSONObject("committer")?.optString("date")?.trim()
+                message to date
+            }
+        }.getOrDefault(null to null)
+    }
+
     private fun readBoundedBody(body: ResponseBody?): String {
         if (body == null) return ""
         val out = ByteArrayOutputStream()
@@ -162,9 +274,15 @@ class GitHubUpdateClient {
     }
 
     companion object {
+        private const val APK_DOWNLOAD_FOLDER = "APK_DOWNLOAD"
         private const val MAX_RESPONSE_BYTES = 512 * 1024 // 512 KB
         private val SLUG_PART_REGEX = Regex("^[A-Za-z0-9._-]{1,100}$")
-        private val ALLOWED_GITHUB_HOSTS = setOf("github.com", "www.github.com", "objects.githubusercontent.com")
+        private val ALLOWED_GITHUB_HOSTS = setOf(
+            "github.com",
+            "www.github.com",
+            "objects.githubusercontent.com",
+            "raw.githubusercontent.com"
+        )
 
         /**
          * Accepts `owner/repo` or `https://github.com/owner/repo` (with optional `.git` or trailing path)
