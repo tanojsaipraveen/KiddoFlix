@@ -143,13 +143,10 @@ fun ParentDashboardScreen(
     onDeleteProfile: (KidProfileEntity) -> Unit = {},
     onSetWidgetFavoritesOnly: (Boolean) -> Unit = {},
     updateState: AppUpdateUiState = AppUpdateUiState.Idle,
-    repoConfigError: String? = null,
-    onSaveGithubRepo: (String) -> Unit = {},
-    onCheckForUpdate: (String) -> Unit = {},
+    onCheckForUpdate: () -> Unit = {},
     onStartInAppUpdate: (Context, GitHubReleaseInfo) -> Unit = { _, _ -> },
     onCancelInAppUpdate: (GitHubReleaseInfo) -> Unit = {},
     onInstallPermissionUpdated: (Context) -> Unit = {},
-    onClearRepoError: () -> Unit = {},
     onChangePin: (String) -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
@@ -557,19 +554,15 @@ fun ParentDashboardScreen(
             )
         }
 
-        // App Updates (GitHub Releases)
+        // App Updates
         item(key = "app_updates") {
             AppUpdatesCard(
-                savedRepo = settings.githubUpdateRepo,
                 lastCheckMs = settings.lastUpdateCheckMs,
                 updateState = updateState,
-                repoError = repoConfigError,
-                onSaveRepo = onSaveGithubRepo,
                 onCheckForUpdate = onCheckForUpdate,
                 onStartInAppUpdate = onStartInAppUpdate,
                 onCancelInAppUpdate = onCancelInAppUpdate,
-                onInstallPermissionUpdated = onInstallPermissionUpdated,
-                onClearRepoError = onClearRepoError
+                onInstallPermissionUpdated = onInstallPermissionUpdated
             )
         }
 

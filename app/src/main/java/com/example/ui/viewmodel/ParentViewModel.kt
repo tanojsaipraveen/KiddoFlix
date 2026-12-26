@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -49,7 +50,7 @@ sealed interface PreviewUiState {
 sealed interface AppUpdateUiState {
     data object Idle : AppUpdateUiState
     data object Checking : AppUpdateUiState
-    data class UpToDate(val latestTag: String, val releaseUrl: String) : AppUpdateUiState
+    data class UpToDate(val latestTag: String) : AppUpdateUiState
     data class UpdateAvailable(
         val release: GitHubReleaseInfo,
         val promptNonce: Long = 0L,
@@ -120,6 +121,7 @@ class ParentViewModel(
     val repoConfigError: StateFlow<String?> = _repoConfigError.asStateFlow()
 
     private var updateDownloadJob: Job? = null
+    private var hasAutoCheckedOnStart = false
 
     private val activeProfileIdFlow = parentPreferences.settings
         .map { it.activeProfileId }
@@ -637,17 +639,34 @@ class ParentViewModel(
         }
     }
 
-    fun checkForAppUpdate(pendingRepoInput: String? = null) {
+    fun autoCheckForUpdateOnStart() {
+        if (hasAutoCheckedOnStart) return
+        hasAutoCheckedOnStart = true
+        checkForAppUpdate(isAutoCheck = true)
+    }
+
+    fun dismissUpdatePrompt() {
+        val current = _updateState.value
+        if (current is AppUpdateUiState.UpdateAvailable && current.promptNonce != 0L) {
+            _updateState.value = current.copy(promptNonce = 0L)
+        }
+    }
+
+    fun checkForAppUpdate(isAutoCheck: Boolean = false) {
+        if (_updateState.value is AppUpdateUiState.Checking ||
+            _updateState.value is AppUpdateUiState.Downloading
+        ) {
+            return
+        }
         viewModelScope.launch {
-            val candidate = pendingRepoInput?.takeIf { it.isNotBlank() }
-                ?: uiState.value.settings.githubUpdateRepo
-            val slug = GitHubUpdateClient.parseRepoSlug(candidate)
+            val currentSettings = parentPreferences.settings.first()
+            val slug = GitHubUpdateClient.parseRepoSlug(currentSettings.githubUpdateRepo)
+                ?: GitHubUpdateClient.parseRepoSlug(ParentPreferencesRepository.DEFAULT_GITHUB_REPO)
             if (slug == null) {
-                _repoConfigError.value = "Enter a valid GitHub repo (owner/repo) first."
+                if (!isAutoCheck) {
+                    _updateState.value = AppUpdateUiState.Error("Update check is currently unavailable.")
+                }
                 return@launch
-            }
-            if (slug != uiState.value.settings.githubUpdateRepo) {
-                parentPreferences.setGithubUpdateRepo(slug)
             }
             _repoConfigError.value = null
             _updateState.value = AppUpdateUiState.Checking
@@ -655,17 +674,21 @@ class ParentViewModel(
             when (val result = gitHubUpdateClient.checkLatestRelease(slug, BuildConfig.VERSION_NAME)) {
                 is GitHubUpdateResult.UpdateAvailable -> {
                     parentPreferences.setLastUpdateCheckMs(System.currentTimeMillis())
-                    val lastSha = uiState.value.settings.lastDownloadedApkSha
+                    val lastSha = currentSettings.lastDownloadedApkSha
                     val alreadyGotIt = !result.release.apkSha.isNullOrBlank() && result.release.apkSha == lastSha
-                    _updateState.value = AppUpdateUiState.UpdateAvailable(
-                        release = result.release,
-                        promptNonce = System.nanoTime(),
-                        alreadyDownloaded = alreadyGotIt
-                    )
+                    if (alreadyGotIt && result.release.isBranchFallback) {
+                        _updateState.value = AppUpdateUiState.UpToDate(result.release.tagName)
+                    } else {
+                        _updateState.value = AppUpdateUiState.UpdateAvailable(
+                            release = result.release,
+                            promptNonce = System.nanoTime(),
+                            alreadyDownloaded = alreadyGotIt
+                        )
+                    }
                 }
                 is GitHubUpdateResult.UpToDate -> {
                     parentPreferences.setLastUpdateCheckMs(System.currentTimeMillis())
-                    _updateState.value = AppUpdateUiState.UpToDate(result.latestTag, result.releaseUrl)
+                    _updateState.value = AppUpdateUiState.UpToDate(result.latestTag)
                 }
                 is GitHubUpdateResult.Error -> {
                     _updateState.value = AppUpdateUiState.Error(result.message)
@@ -677,7 +700,7 @@ class ParentViewModel(
     fun startInAppUpdate(context: Context, release: GitHubReleaseInfo) {
         val downloadUrl = release.apkDownloadUrl
         if (downloadUrl.isNullOrBlank()) {
-            _updateState.value = AppUpdateUiState.Error("No APK download is attached to this GitHub release.")
+            _updateState.value = AppUpdateUiState.Error("No update file is available for this version.")
             return
         }
         val appContext = context.applicationContext

@@ -47,12 +47,21 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.util.AppUpdateInstaller
+import java.io.File
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -81,6 +90,8 @@ import com.example.ui.screens.PlayerScreen
 import com.example.ui.theme.AdaptiveSystemBars
 import com.example.ui.theme.KiddoFlixTheme
 import com.example.ui.theme.resolveDarkTheme
+import com.example.ui.components.UpdateAvailableDialog
+import com.example.ui.viewmodel.AppUpdateUiState
 import com.example.ui.viewmodel.BrowseViewModel
 import com.example.ui.viewmodel.DownloadsViewModel
 import com.example.ui.viewmodel.KiddoFlixViewModelFactory
@@ -209,6 +220,7 @@ class MainActivity : ComponentActivity() {
                         KiddoFlixRoot(
                             factory = factory,
                             isDarkTheme = isDarkTheme,
+                            isSplashVisible = showSplash,
                             isScreenPinned = isScreenPinned,
                             isInPipMode = isInPipMode,
                             pipCommandEvent = pipCommandEvent,
@@ -330,6 +342,7 @@ class MainActivity : ComponentActivity() {
 private fun KiddoFlixRoot(
     factory: KiddoFlixViewModelFactory,
     isDarkTheme: Boolean,
+    isSplashVisible: Boolean,
     isScreenPinned: Boolean,
     isInPipMode: Boolean,
     pipCommandEvent: Pair<Long, Int>?,
@@ -366,7 +379,41 @@ private fun KiddoFlixRoot(
     val isVerifyingChannel by parentViewModel.isVerifyingChannel.collectAsStateWithLifecycle()
     val channelError by parentViewModel.channelError.collectAsStateWithLifecycle()
     val updateState by parentViewModel.updateState.collectAsStateWithLifecycle()
-    val repoConfigError by parentViewModel.repoConfigError.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val rootScope = rememberCoroutineScope()
+    var lastLaunchedInstallToken by remember { mutableLongStateOf(0L) }
+    var waitingForRootInstallPerm by remember { mutableStateOf(false) }
+    var dismissedPermDialogToken by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(Unit) {
+        parentViewModel.autoCheckForUpdateOnStart()
+    }
+
+    LaunchedEffect(updateState) {
+        val state = updateState
+        if (state is AppUpdateUiState.ReadyToInstall &&
+            !state.needsPermission &&
+            state.installToken != lastLaunchedInstallToken
+        ) {
+            lastLaunchedInstallToken = state.installToken
+            AppUpdateInstaller.launchPackageInstaller(context, File(state.apkPath))
+                .onFailure { err ->
+                    pendingPlayerMessage = err.message ?: "Could not open Android installer."
+                }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, waitingForRootInstallPerm) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && waitingForRootInstallPerm) {
+                waitingForRootInstallPerm = false
+                parentViewModel.onInstallPermissionUpdated(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(parentState.feedbackMessage) {
         parentState.feedbackMessage?.let { msg ->
@@ -706,13 +753,10 @@ private fun KiddoFlixRoot(
                                     onDeleteProfile = parentViewModel::deleteKidProfile,
                                     onSetWidgetFavoritesOnly = parentViewModel::setWidgetFavoritesOnly,
                                     updateState = updateState,
-                                    repoConfigError = repoConfigError,
-                                    onSaveGithubRepo = parentViewModel::saveGithubUpdateRepo,
-                                    onCheckForUpdate = parentViewModel::checkForAppUpdate,
+                                    onCheckForUpdate = { parentViewModel.checkForAppUpdate(isAutoCheck = false) },
                                     onStartInAppUpdate = parentViewModel::startInAppUpdate,
                                     onCancelInAppUpdate = parentViewModel::cancelInAppUpdate,
                                     onInstallPermissionUpdated = parentViewModel::onInstallPermissionUpdated,
-                                    onClearRepoError = parentViewModel::clearRepoConfigError,
                                     onChangePin = parentViewModel::setupNewPin,
                                     onClearHistory = parentViewModel::clearWatchHistory
                                 )
@@ -821,5 +865,70 @@ private fun KiddoFlixRoot(
                 }
             }
         }
+    }
+
+    // Show update prompt automatically when an update is found on app start or manual check
+    val currentUpdateState = updateState
+    if (currentUpdateState is AppUpdateUiState.UpdateAvailable &&
+        currentUpdateState.promptNonce > 0L &&
+        !isSplashVisible &&
+        !isPlayerRoute &&
+        !isInPipMode
+    ) {
+        UpdateAvailableDialog(
+            release = currentUpdateState.release,
+            onUpdateNow = {
+                parentViewModel.dismissUpdatePrompt()
+                parentViewModel.startInAppUpdate(context, currentUpdateState.release)
+                rootScope.launch {
+                    snackbarHostState.showSnackbar("Downloading update in KiddoFlix…")
+                }
+            },
+            onDismiss = parentViewModel::dismissUpdatePrompt
+        )
+    } else if (currentUpdateState is AppUpdateUiState.ReadyToInstall &&
+        currentUpdateState.needsPermission &&
+        currentUpdateState.installToken != dismissedPermDialogToken &&
+        currentRoute != Routes.PARENTS &&
+        !isSplashVisible &&
+        !isPlayerRoute &&
+        !isInPipMode
+    ) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { dismissedPermDialogToken = currentUpdateState.installToken },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "Allow App Installs",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Text(
+                    text = "The update is downloaded. Allow KiddoFlix to install updates once in Android Settings to finish.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        dismissedPermDialogToken = currentUpdateState.installToken
+                        waitingForRootInstallPerm = true
+                        AppUpdateInstaller.launchInstallUnknownAppsSettings(context)
+                    }
+                ) {
+                    Text("Allow & Update")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { dismissedPermDialogToken = currentUpdateState.installToken }
+                ) {
+                    Text("Later")
+                }
+            }
+        )
     }
 }

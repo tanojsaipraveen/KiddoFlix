@@ -1,8 +1,6 @@
 package com.example.ui.components
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -30,16 +27,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,7 +48,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.data.remote.GitHubReleaseInfo
-import com.example.data.remote.GitHubUpdateClient
 import com.example.ui.viewmodel.AppUpdateUiState
 import com.example.util.AppUpdateInstaller
 import com.example.util.formatFileSize
@@ -64,51 +56,22 @@ import java.io.File
 
 @Composable
 fun AppUpdatesCard(
-    savedRepo: String,
     lastCheckMs: Long,
     updateState: AppUpdateUiState,
-    repoError: String?,
-    onSaveRepo: (String) -> Unit,
-    onCheckForUpdate: (String) -> Unit,
+    onCheckForUpdate: () -> Unit,
     onStartInAppUpdate: (Context, GitHubReleaseInfo) -> Unit,
     onCancelInAppUpdate: (GitHubReleaseInfo) -> Unit,
     onInstallPermissionUpdated: (Context) -> Unit,
-    onClearRepoError: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var repoInput by remember(savedRepo) { mutableStateOf(savedRepo) }
-    var dismissedPromptNonce by remember { mutableLongStateOf(0L) }
-    var lastLaunchedInstallToken by remember { mutableLongStateOf(0L) }
     var waitingForInstallPerm by remember { mutableStateOf(false) }
     var installError by remember { mutableStateOf<String?>(null) }
 
     val isChecking = updateState is AppUpdateUiState.Checking
     val isDownloading = updateState is AppUpdateUiState.Downloading
-    val hasUnsavedChanges = repoInput.trim() != savedRepo.trim()
-
-    LaunchedEffect(savedRepo) {
-        if (repoInput.isBlank() && savedRepo.isNotBlank()) {
-            repoInput = savedRepo
-        }
-    }
-
-    // Automatically launch Android's package installer once download finishes (if permitted)
-    LaunchedEffect(updateState) {
-        if (updateState is AppUpdateUiState.ReadyToInstall &&
-            !updateState.needsPermission &&
-            updateState.installToken != lastLaunchedInstallToken
-        ) {
-            lastLaunchedInstallToken = updateState.installToken
-            installError = null
-            AppUpdateInstaller.launchPackageInstaller(context, File(updateState.apkPath))
-                .onFailure { err ->
-                    installError = err.message ?: "Could not open Android installer."
-                }
-        }
-    }
 
     // Resume straight into the installer once the user enables "Install unknown apps"
     DisposableEffect(lifecycleOwner, waitingForInstallPerm) {
@@ -142,7 +105,7 @@ fun AppUpdatesCard(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = "App Updates (GitHub)",
+                    text = "App Updates",
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.onSurface
                 )
@@ -161,80 +124,38 @@ fun AppUpdatesCard(
             )
 
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = repoInput,
-                onValueChange = {
-                    repoInput = it
-                    onClearRepoError()
+            Button(
+                onClick = {
+                    installError = null
+                    onCheckForUpdate()
                 },
-                label = { Text("GitHub Repository") },
-                placeholder = { Text("owner/kiddoflix or https://github.com/...") },
-                supportingText = {
-                    Text(
-                        repoError ?: "Updates download inside KiddoFlix and launch the Android installer.",
-                        color = if (repoError != null) colors.tertiary else colors.onSurfaceVariant
-                    )
-                },
-                isError = repoError != null,
-                singleLine = true,
-                enabled = !isDownloading,
+                enabled = !isChecking && !isDownloading,
                 shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("github_repo_input")
-            )
-
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    .height(48.dp)
+                    .testTag("check_updates_button")
             ) {
-                if (hasUnsavedChanges || savedRepo.isBlank()) {
-                    OutlinedButton(
-                        onClick = { onSaveRepo(repoInput) },
-                        enabled = repoInput.isNotBlank() && !isChecking && !isDownloading,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("save_github_repo_button")
-                    ) {
-                        Text("Save Repo")
-                    }
-                }
-                Button(
-                    onClick = {
-                        installError = null
-                        onCheckForUpdate(repoInput.ifBlank { savedRepo })
-                    },
-                    enabled = !isChecking && !isDownloading && (savedRepo.isNotBlank() || repoInput.isNotBlank()),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("check_updates_button")
-                ) {
-                    if (isChecking) {
-                        CircularProgressIndicator(
-                            color = colors.onPrimary,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Checking…")
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Check Updates")
-                    }
+                if (isChecking) {
+                    CircularProgressIndicator(
+                        color = colors.onPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Checking…")
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Check Updates")
                 }
             }
 
@@ -244,7 +165,9 @@ fun AppUpdatesCard(
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = colors.primaryContainer.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("no_updates_banner")
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
@@ -253,18 +176,18 @@ fun AppUpdatesCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Up to date",
+                                contentDescription = "No updates available",
                                 tint = colors.primary,
                                 modifier = Modifier.size(22.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "You're up to date!",
+                                    text = "No updates available",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.onPrimaryContainer
                                 )
                                 Text(
-                                    text = "Latest GitHub release is ${updateState.latestTag}.",
+                                    text = "KiddoFlix v${BuildConfig.VERSION_NAME} is up to date.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onPrimaryContainer.copy(alpha = 0.85f)
                                 )
@@ -290,38 +213,39 @@ fun AppUpdatesCard(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (updateState.alreadyDownloaded) {
-                                        Icons.Rounded.CheckCircle
-                                    } else {
-                                        Icons.Rounded.NewReleases
-                                    },
-                                    contentDescription = "Update ready",
+                                    imageVector = Icons.Rounded.NewReleases,
+                                    contentDescription = "Update available",
                                     tint = colors.onSecondaryContainer,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = when {
-                                            updateState.alreadyDownloaded -> "Latest build already downloaded"
-                                            release.isBranchFallback -> "Update ready on GitHub"
-                                            else -> "Update available: ${release.tagName}"
+                                        text = if (release.isBranchFallback) {
+                                            "Update available"
+                                        } else {
+                                            "Update available: ${release.tagName}"
                                         },
                                         style = MaterialTheme.typography.titleMedium,
                                         color = colors.onSecondaryContainer
                                     )
                                     val sizeLabel = if (release.apkSizeBytes > 0L) {
-                                        " • ${formatFileSize(release.apkSizeBytes)}"
+                                        formatFileSize(release.apkSizeBytes)
                                     } else ""
                                     val dateLabel = if (release.isBranchFallback && release.publishedAt.length >= 10) {
-                                        " • ${release.publishedAt.take(10)}"
+                                        release.publishedAt.take(10)
                                     } else ""
-                                    Text(
-                                        text = "${release.title}$sizeLabel$dateLabel",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.onSecondaryContainer.copy(alpha = 0.85f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    val meta = listOf(sizeLabel, dateLabel)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" • ")
+                                    if (meta.isNotBlank()) {
+                                        Text(
+                                            text = meta,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.onSecondaryContainer.copy(alpha = 0.85f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                             if (release.releaseNotes.isNotBlank()) {
@@ -330,50 +254,30 @@ fun AppUpdatesCard(
                                     text = release.releaseNotes,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSecondaryContainer,
-                                    maxLines = 5,
+                                    maxLines = 4,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Button(
+                                onClick = { onStartInAppUpdate(context, release) },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.primary,
+                                    contentColor = colors.onPrimary
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("update_now_button")
                             ) {
-                                Button(
-                                    onClick = { onStartInAppUpdate(context, release) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.primary,
-                                        contentColor = colors.onPrimary
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("update_now_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.InstallMobile,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(if (updateState.alreadyDownloaded) "Reinstall Update" else "Update Now")
-                                }
-                                TextButton(
-                                    onClick = { openVerifiedGitHubUrl(context, release.releaseUrl) },
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("view_release_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("GitHub")
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.InstallMobile,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Update Now")
                             }
                         }
                     }
@@ -472,9 +376,9 @@ fun AppUpdatesCard(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = if (updateState.needsPermission) {
-                                    "Android needs one-time permission for KiddoFlix to install updates from your GitHub repo."
+                                    "Android needs one-time permission for KiddoFlix to install updates."
                                 } else {
-                                    "Tap Install Now if the Android update screen didn't open automatically."
+                                    "Tap Install Update if the Android update screen didn't open automatically."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onPrimaryContainer.copy(alpha = 0.88f)
@@ -552,89 +456,78 @@ fun AppUpdatesCard(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Downloads directly inside KiddoFlix with package verification before Android prompts to install.",
+                text = "Checks automatically when KiddoFlix opens. Updates download in-app with package verification.",
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
         }
     }
-
-    // Automatically ask "Update Now?" right after Check Updates finds a release/APK
-    if (updateState is AppUpdateUiState.UpdateAvailable &&
-        updateState.promptNonce > 0L &&
-        updateState.promptNonce != dismissedPromptNonce
-    ) {
-        val release = updateState.release
-        AlertDialog(
-            onDismissRequest = { dismissedPromptNonce = updateState.promptNonce },
-            containerColor = colors.surface,
-            title = {
-                Text(
-                    text = if (updateState.alreadyDownloaded) "Reinstall Latest Build?" else "Update KiddoFlix?",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = colors.onSurface
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val sizeLabel = if (release.apkSizeBytes > 0L) {
-                        " (${formatFileSize(release.apkSizeBytes)})"
-                    } else ""
-                    Text(
-                        text = if (release.isBranchFallback) {
-                            "A GitHub build (${release.tagName}) is ready$sizeLabel. It will download inside the app and open the installer automatically."
-                        } else {
-                            "Version ${release.tagName} is available$sizeLabel. It will download inside the app and open the installer automatically."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                    if (release.releaseNotes.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.surfaceVariant
-                        ) {
-                            Text(
-                                text = release.releaseNotes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurface,
-                                maxLines = 5,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        dismissedPromptNonce = updateState.promptNonce
-                        onStartInAppUpdate(context, release)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary
-                    ),
-                    modifier = Modifier.testTag("dialog_update_now_button")
-                ) {
-                    Text(if (updateState.alreadyDownloaded) "Reinstall" else "Update Now")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { dismissedPromptNonce = updateState.promptNonce }) {
-                    Text("Later", color = colors.onSurfaceVariant)
-                }
-            }
-        )
-    }
 }
 
-private fun openVerifiedGitHubUrl(context: Context, rawUrl: String) {
-    if (!GitHubUpdateClient.isAllowedGitHubUrl(rawUrl)) return
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
-        addCategory(Intent.CATEGORY_BROWSABLE)
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-    }
-    runCatching { context.startActivity(intent) }
+@Composable
+fun UpdateAvailableDialog(
+    release: GitHubReleaseInfo,
+    onUpdateNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                text = "Update KiddoFlix?",
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.onSurface
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val sizeLabel = if (release.apkSizeBytes > 0L) {
+                    " (${formatFileSize(release.apkSizeBytes)})"
+                } else ""
+                Text(
+                    text = if (release.isBranchFallback) {
+                        "A new update is available$sizeLabel. It will download inside the app and open the installer automatically."
+                    } else {
+                        "Version ${release.tagName} is available$sizeLabel. It will download inside the app and open the installer automatically."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
+                if (release.releaseNotes.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.surfaceVariant
+                    ) {
+                        Text(
+                            text = release.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurface,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onUpdateNow,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                ),
+                modifier = Modifier.testTag("dialog_update_now_button")
+            ) {
+                Text("Update Now")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Later", color = colors.onSurfaceVariant)
+            }
+        }
+    )
 }

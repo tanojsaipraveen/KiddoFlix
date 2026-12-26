@@ -58,12 +58,12 @@ class GitHubUpdateClient {
     ): GitHubUpdateResult = withContext(Dispatchers.IO) {
         val slug = parseRepoSlug(repoInput)
             ?: return@withContext GitHubUpdateResult.Error(
-                "Enter a valid GitHub repository like owner/repo or https://github.com/owner/repo."
+                "Update source is not configured."
             )
 
         val apiUrl = "https://api.github.com/repos/$slug/releases/latest"
         if (!NetworkSecurity.isSafePublicHttpsUrl(apiUrl, resolveDns = true)) {
-            return@withContext GitHubUpdateResult.Error("Unable to reach GitHub safely right now.")
+            return@withContext GitHubUpdateResult.Error("Unable to check for updates safely right now.")
         }
 
         val request = Request.Builder()
@@ -79,26 +79,26 @@ class GitHubUpdateClient {
                 when (response.code) {
                     404 -> return@withContext checkApkDownloadFolder(slug, currentVersion)
                     403, 429 -> return@withContext GitHubUpdateResult.Error(
-                        "GitHub rate limit reached. Please wait a bit and try again."
+                        "Update server is busy. Please wait a bit and try again."
                     )
                     !in 200..299 -> return@withContext GitHubUpdateResult.Error(
-                        "GitHub returned HTTP ${response.code}. Please try again later."
+                        "Couldn't check for updates right now (code ${response.code})."
                     )
                 }
 
                 val bodyString = readBoundedBody(response.body)
                 if (bodyString.isBlank()) {
-                    return@withContext GitHubUpdateResult.Error("Received an empty response from GitHub.")
+                    return@withContext GitHubUpdateResult.Error("Received an empty response while checking for updates.")
                 }
 
                 val json = JSONObject(bodyString)
                 if (json.optBoolean("draft", false)) {
-                    return@withContext GitHubUpdateResult.Error("Only draft releases exist on GitHub so far.")
+                    return@withContext GitHubUpdateResult.UpToDate(currentVersion, currentVersion, "")
                 }
 
                 val tagName = json.optString("tag_name").trim()
                 if (tagName.isEmpty()) {
-                    return@withContext GitHubUpdateResult.Error("Latest GitHub release is missing a version tag.")
+                    return@withContext GitHubUpdateResult.Error("Latest update is missing version details.")
                 }
 
                 val releaseUrl = json.optString("html_url").trim()
@@ -147,14 +147,14 @@ class GitHubUpdateClient {
         } catch (_: UnknownHostException) {
             GitHubUpdateResult.Error("No internet connection. Connect to Wi-Fi and try again.")
         } catch (_: Exception) {
-            GitHubUpdateResult.Error("Couldn't check GitHub for updates right now. Please try again.")
+            GitHubUpdateResult.Error("Couldn't check for updates right now. Please try again.")
         }
     }
 
     private fun checkApkDownloadFolder(slug: String, currentVersion: String): GitHubUpdateResult {
         val contentsUrl = "https://api.github.com/repos/$slug/contents/$APK_DOWNLOAD_FOLDER"
         if (!NetworkSecurity.isSafePublicHttpsUrl(contentsUrl, resolveDns = true)) {
-            return GitHubUpdateResult.Error("Unable to reach GitHub safely right now.")
+            return GitHubUpdateResult.Error("Unable to check for updates safely right now.")
         }
 
         val request = Request.Builder()
@@ -167,24 +167,22 @@ class GitHubUpdateClient {
 
         client.newCall(request).execute().use { response ->
             if (response.code == 404) {
-                return GitHubUpdateResult.Error(
-                    "No release or $APK_DOWNLOAD_FOLDER folder found in $slug."
-                )
+                return GitHubUpdateResult.UpToDate(currentVersion, currentVersion, "")
             }
             if (response.code == 403 || response.code == 429) {
                 return GitHubUpdateResult.Error(
-                    "GitHub rate limit reached. Please wait a bit and try again."
+                    "Update server is busy. Please wait a bit and try again."
                 )
             }
             if (!response.isSuccessful) {
                 return GitHubUpdateResult.Error(
-                    "GitHub returned HTTP ${response.code}. Please try again later."
+                    "Couldn't check for updates right now (code ${response.code})."
                 )
             }
 
             val body = readBoundedBody(response.body)
             if (body.isBlank()) {
-                return GitHubUpdateResult.Error("Received an empty response from GitHub.")
+                return GitHubUpdateResult.Error("Received an empty response while checking for updates.")
             }
 
             val array = org.json.JSONArray(body)
@@ -209,20 +207,16 @@ class GitHubUpdateClient {
             }
 
             if (apkName == null) {
-                return GitHubUpdateResult.Error("No APK file found in $slug/$APK_DOWNLOAD_FOLDER.")
+                return GitHubUpdateResult.UpToDate(currentVersion, currentVersion, "")
             }
 
-            val (commitSummary, commitDate) = fetchLatestFolderCommit(slug)
+            val (_, commitDate) = fetchLatestFolderCommit(slug)
             val folderUrl = "https://github.com/$slug/tree/HEAD/$APK_DOWNLOAD_FOLDER"
-            val notes = if (!commitSummary.isNullOrBlank()) {
-                commitSummary
-            } else {
-                "Latest APK from $APK_DOWNLOAD_FOLDER."
-            }
+            val notes = "A new version of KiddoFlix is ready to install."
 
             val release = GitHubReleaseInfo(
                 tagName = apkSha?.take(7) ?: "latest",
-                title = apkName,
+                title = "KiddoFlix Update",
                 releaseNotes = notes,
                 releaseUrl = fileHtmlUrl ?: folderUrl,
                 apkDownloadUrl = downloadUrl ?: fileHtmlUrl ?: folderUrl,
@@ -250,7 +244,7 @@ class GitHubUpdateClient {
         val cleanUrl = downloadUrl.trim()
         if (!isAllowedGitHubUrl(cleanUrl)) {
             return@withContext Result.failure(
-                SecurityException("Only verified HTTPS GitHub download URLs are allowed.")
+                SecurityException("Update download was blocked for safety.")
             )
         }
 
@@ -273,24 +267,24 @@ class GitHubUpdateClient {
         try {
             val response = executeGitHubDownloadWithRedirects(downloadClient, cleanUrl)
                 ?: return@withContext Result.failure(
-                    IllegalStateException("Download blocked: redirect left verified GitHub hosts.")
+                    IllegalStateException("Update download was blocked for safety.")
                 )
 
             response.use { res ->
                 if (!res.isSuccessful) {
                     return@withContext Result.failure(
-                        IllegalStateException("GitHub download failed (HTTP ${res.code}).")
+                        IllegalStateException("Update download failed (code ${res.code}).")
                     )
                 }
                 val contentType = res.header("Content-Type")?.lowercase()?.substringBefore(';')?.trim().orEmpty()
                 if (contentType == "text/html" || contentType == "application/json") {
                     return@withContext Result.failure(
-                        IllegalStateException("That link returned a web page instead of an APK file.")
+                        IllegalStateException("The update server returned an unexpected response.")
                     )
                 }
 
                 val body = res.body ?: return@withContext Result.failure(
-                    IllegalStateException("Received an empty APK file from GitHub.")
+                    IllegalStateException("Received an empty update file.")
                 )
                 val serverTotal = body.contentLength()
                 val totalBytes = when {
