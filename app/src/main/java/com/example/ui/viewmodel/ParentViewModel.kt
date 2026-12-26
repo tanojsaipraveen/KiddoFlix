@@ -1,9 +1,11 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.util.AppUpdateInstaller
 import com.example.data.local.CategoryEntity
 import com.example.data.local.KidProfileEntity
 import com.example.data.local.PlaylistEntity
@@ -24,6 +26,7 @@ import com.example.data.repository.DailyWatchStat
 import com.example.data.repository.DownloadRepository
 import com.example.data.repository.VideoRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +50,22 @@ sealed interface AppUpdateUiState {
     data object Idle : AppUpdateUiState
     data object Checking : AppUpdateUiState
     data class UpToDate(val latestTag: String, val releaseUrl: String) : AppUpdateUiState
-    data class UpdateAvailable(val release: GitHubReleaseInfo) : AppUpdateUiState
+    data class UpdateAvailable(
+        val release: GitHubReleaseInfo,
+        val promptNonce: Long = 0L,
+        val alreadyDownloaded: Boolean = false
+    ) : AppUpdateUiState
+    data class Downloading(
+        val release: GitHubReleaseInfo,
+        val downloadedBytes: Long,
+        val totalBytes: Long
+    ) : AppUpdateUiState
+    data class ReadyToInstall(
+        val release: GitHubReleaseInfo,
+        val apkPath: String,
+        val needsPermission: Boolean,
+        val installToken: Long
+    ) : AppUpdateUiState
     data class Error(val message: String) : AppUpdateUiState
 }
 
@@ -100,6 +118,8 @@ class ParentViewModel(
 
     private val _repoConfigError = MutableStateFlow<String?>(null)
     val repoConfigError: StateFlow<String?> = _repoConfigError.asStateFlow()
+
+    private var updateDownloadJob: Job? = null
 
     private val activeProfileIdFlow = parentPreferences.settings
         .map { it.activeProfileId }
@@ -635,7 +655,13 @@ class ParentViewModel(
             when (val result = gitHubUpdateClient.checkLatestRelease(slug, BuildConfig.VERSION_NAME)) {
                 is GitHubUpdateResult.UpdateAvailable -> {
                     parentPreferences.setLastUpdateCheckMs(System.currentTimeMillis())
-                    _updateState.value = AppUpdateUiState.UpdateAvailable(result.release)
+                    val lastSha = uiState.value.settings.lastDownloadedApkSha
+                    val alreadyGotIt = !result.release.apkSha.isNullOrBlank() && result.release.apkSha == lastSha
+                    _updateState.value = AppUpdateUiState.UpdateAvailable(
+                        release = result.release,
+                        promptNonce = System.nanoTime(),
+                        alreadyDownloaded = alreadyGotIt
+                    )
                 }
                 is GitHubUpdateResult.UpToDate -> {
                     parentPreferences.setLastUpdateCheckMs(System.currentTimeMillis())
@@ -645,6 +671,81 @@ class ParentViewModel(
                     _updateState.value = AppUpdateUiState.Error(result.message)
                 }
             }
+        }
+    }
+
+    fun startInAppUpdate(context: Context, release: GitHubReleaseInfo) {
+        val downloadUrl = release.apkDownloadUrl
+        if (downloadUrl.isNullOrBlank()) {
+            _updateState.value = AppUpdateUiState.Error("No APK download is attached to this GitHub release.")
+            return
+        }
+        val appContext = context.applicationContext
+        updateDownloadJob?.cancel()
+        updateDownloadJob = viewModelScope.launch {
+            _updateState.value = AppUpdateUiState.Downloading(
+                release = release,
+                downloadedBytes = 0L,
+                totalBytes = release.apkSizeBytes
+            )
+            val result = gitHubUpdateClient.downloadApkToCache(
+                downloadUrl = downloadUrl,
+                updatesDir = AppUpdateInstaller.updatesDir(appContext),
+                expectedSizeBytes = release.apkSizeBytes,
+                onProgress = { downloaded, total ->
+                    _updateState.value = AppUpdateUiState.Downloading(
+                        release = release,
+                        downloadedBytes = downloaded,
+                        totalBytes = total
+                    )
+                }
+            )
+            result.onSuccess { apkFile ->
+                if (!AppUpdateInstaller.verifyApkMatchesCurrentApp(appContext, apkFile)) {
+                    runCatching { apkFile.delete() }
+                    _updateState.value = AppUpdateUiState.Error(
+                        "Downloaded APK did not match KiddoFlix and was deleted for safety."
+                    )
+                    return@onSuccess
+                }
+                release.apkSha?.let { sha ->
+                    parentPreferences.setLastDownloadedApkSha(sha)
+                }
+                val needsPerm = !AppUpdateInstaller.canRequestPackageInstalls(appContext)
+                _updateState.value = AppUpdateUiState.ReadyToInstall(
+                    release = release,
+                    apkPath = apkFile.absolutePath,
+                    needsPermission = needsPerm,
+                    installToken = System.nanoTime()
+                )
+            }.onFailure { err ->
+                if (err is kotlinx.coroutines.CancellationException) throw err
+                _updateState.value = AppUpdateUiState.Error(
+                    err.message ?: "Could not download the update right now."
+                )
+            }
+        }
+    }
+
+    fun cancelInAppUpdate(release: GitHubReleaseInfo) {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        val lastSha = uiState.value.settings.lastDownloadedApkSha
+        val alreadyGotIt = !release.apkSha.isNullOrBlank() && release.apkSha == lastSha
+        _updateState.value = AppUpdateUiState.UpdateAvailable(
+            release = release,
+            promptNonce = 0L,
+            alreadyDownloaded = alreadyGotIt
+        )
+    }
+
+    fun onInstallPermissionUpdated(context: Context) {
+        val current = _updateState.value
+        if (current is AppUpdateUiState.ReadyToInstall && AppUpdateInstaller.canRequestPackageInstalls(context)) {
+            _updateState.value = current.copy(
+                needsPermission = false,
+                installToken = System.nanoTime()
+            )
         }
     }
 

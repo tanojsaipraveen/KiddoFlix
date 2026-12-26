@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +88,7 @@ import com.example.data.local.PlaylistEntity
 import com.example.data.local.VideoEntity
 import com.example.data.preferences.CustomKidsChannel
 import com.example.data.preferences.ThemeMode
+import com.example.data.remote.GitHubReleaseInfo
 import com.example.data.remote.KidsBrowseCategory
 import com.example.ui.components.AppUpdatesCard
 import com.example.ui.components.ManageKidProfilesCard
@@ -144,6 +146,9 @@ fun ParentDashboardScreen(
     repoConfigError: String? = null,
     onSaveGithubRepo: (String) -> Unit = {},
     onCheckForUpdate: (String) -> Unit = {},
+    onStartInAppUpdate: (Context, GitHubReleaseInfo) -> Unit = { _, _ -> },
+    onCancelInAppUpdate: (GitHubReleaseInfo) -> Unit = {},
+    onInstallPermissionUpdated: (Context) -> Unit = {},
     onClearRepoError: () -> Unit = {},
     onChangePin: (String) -> Unit,
     onClearHistory: () -> Unit,
@@ -561,6 +566,9 @@ fun ParentDashboardScreen(
                 repoError = repoConfigError,
                 onSaveRepo = onSaveGithubRepo,
                 onCheckForUpdate = onCheckForUpdate,
+                onStartInAppUpdate = onStartInAppUpdate,
+                onCancelInAppUpdate = onCancelInAppUpdate,
+                onInstallPermissionUpdated = onInstallPermissionUpdated,
                 onClearRepoError = onClearRepoError
             )
         }

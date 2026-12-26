@@ -709,6 +709,9 @@ private fun KiddoFlixRoot(
                                     repoConfigError = repoConfigError,
                                     onSaveGithubRepo = parentViewModel::saveGithubUpdateRepo,
                                     onCheckForUpdate = parentViewModel::checkForAppUpdate,
+                                    onStartInAppUpdate = parentViewModel::startInAppUpdate,
+                                    onCancelInAppUpdate = parentViewModel::cancelInAppUpdate,
+                                    onInstallPermissionUpdated = parentViewModel::onInstallPermissionUpdated,
                                     onClearRepoError = parentViewModel::clearRepoConfigError,
                                     onChangePin = parentViewModel::setupNewPin,
                                     onClearHistory = parentViewModel::clearWatchHistory

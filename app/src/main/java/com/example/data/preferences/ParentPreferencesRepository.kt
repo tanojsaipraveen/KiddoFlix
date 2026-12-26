@@ -71,7 +71,8 @@ data class ParentSettings(
     val profileWatchedSeconds: Map<Long, Int> = emptyMap(),
     val widgetFavoritesOnly: Boolean = false,
     val githubUpdateRepo: String = ParentPreferencesRepository.DEFAULT_GITHUB_REPO,
-    val lastUpdateCheckMs: Long = 0L
+    val lastUpdateCheckMs: Long = 0L,
+    val lastDownloadedApkSha: String = ""
 ) {
     val isPinLockedOut: Boolean
         get() = pinLockoutUntilMs > System.currentTimeMillis()
@@ -145,6 +146,7 @@ class ParentPreferencesRepository(private val context: Context) {
         val WIDGET_FAVORITES_ONLY = booleanPreferencesKey("widget_favorites_only")
         val GITHUB_UPDATE_REPO = stringPreferencesKey("github_update_repo")
         val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
+        val LAST_DOWNLOADED_APK_SHA = stringPreferencesKey("last_downloaded_apk_sha")
     }
 
     private val widgetPrefs by lazy {
@@ -184,7 +186,8 @@ class ParentPreferencesRepository(private val context: Context) {
             profileWatchedSeconds = profileMap,
             widgetFavoritesOnly = prefs[Keys.WIDGET_FAVORITES_ONLY] ?: false,
             githubUpdateRepo = prefs[Keys.GITHUB_UPDATE_REPO]?.takeIf { it.isNotBlank() } ?: DEFAULT_GITHUB_REPO,
-            lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L
+            lastUpdateCheckMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L,
+            lastDownloadedApkSha = prefs[Keys.LAST_DOWNLOADED_APK_SHA] ?: ""
         )
     }
 
@@ -286,6 +289,12 @@ class ParentPreferencesRepository(private val context: Context) {
     suspend fun setLastUpdateCheckMs(timestampMs: Long) {
         context.parentSettingsDataStore.edit { prefs ->
             prefs[Keys.LAST_UPDATE_CHECK_MS] = timestampMs
+        }
+    }
+
+    suspend fun setLastDownloadedApkSha(sha: String) {
+        context.parentSettingsDataStore.edit { prefs ->
+            prefs[Keys.LAST_DOWNLOADED_APK_SHA] = sha.trim()
         }
     }
 

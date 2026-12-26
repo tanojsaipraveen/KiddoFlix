@@ -1,16 +1,22 @@
 package com.example.data.remote
 
 import com.example.util.NetworkSecurity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.ResponseBody
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.net.URI
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 
 data class GitHubReleaseInfo(
     val tagName: String,
@@ -22,7 +28,8 @@ data class GitHubReleaseInfo(
     val apkSizeBytes: Long,
     val publishedAt: String,
     val isPreRelease: Boolean,
-    val isBranchFallback: Boolean = false
+    val isBranchFallback: Boolean = false,
+    val apkSha: String? = null
 )
 
 sealed interface GitHubUpdateResult {
@@ -183,6 +190,7 @@ class GitHubUpdateClient {
             val array = org.json.JSONArray(body)
             var apkName: String? = null
             var apkSize = 0L
+            var apkSha: String? = null
             var downloadUrl: String? = null
             var fileHtmlUrl: String? = null
 
@@ -194,6 +202,7 @@ class GitHubUpdateClient {
                 val htmlUrl = entry.optString("html_url").trim()
                 apkName = name
                 apkSize = entry.optLong("size", 0L).coerceAtLeast(0L)
+                apkSha = entry.optString("sha").trim().takeIf { it.isNotEmpty() }
                 downloadUrl = rawUrl.takeIf { isAllowedGitHubUrl(it) }
                 fileHtmlUrl = htmlUrl.takeIf { isAllowedGitHubUrl(it) }
                 break
@@ -205,17 +214,14 @@ class GitHubUpdateClient {
 
             val (commitSummary, commitDate) = fetchLatestFolderCommit(slug)
             val folderUrl = "https://github.com/$slug/tree/HEAD/$APK_DOWNLOAD_FOLDER"
-            val notes = buildString {
-                if (!commitSummary.isNullOrBlank()) {
-                    append(commitSummary)
-                } else {
-                    append("Latest APK found in $APK_DOWNLOAD_FOLDER.")
-                }
-                append("\nTip: Publish a GitHub Release tag (e.g. v1.1.0) for automatic version checks.")
+            val notes = if (!commitSummary.isNullOrBlank()) {
+                commitSummary
+            } else {
+                "Latest APK from $APK_DOWNLOAD_FOLDER."
             }
 
             val release = GitHubReleaseInfo(
-                tagName = "APK_DOWNLOAD",
+                tagName = apkSha?.take(7) ?: "latest",
                 title = apkName,
                 releaseNotes = notes,
                 releaseUrl = fileHtmlUrl ?: folderUrl,
@@ -224,10 +230,145 @@ class GitHubUpdateClient {
                 apkSizeBytes = apkSize,
                 publishedAt = commitDate.orEmpty(),
                 isPreRelease = false,
-                isBranchFallback = true
+                isBranchFallback = true,
+                apkSha = apkSha
             )
             return GitHubUpdateResult.UpdateAvailable(release, currentVersion)
         }
+    }
+
+    /**
+     * Downloads an APK directly from a verified HTTPS GitHub URL into [updatesDir]
+     * while reporting live progress and enforcing redirect, host, and size limits.
+     */
+    suspend fun downloadApkToCache(
+        downloadUrl: String,
+        updatesDir: File,
+        expectedSizeBytes: Long,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
+    ): Result<File> = withContext(Dispatchers.IO) {
+        val cleanUrl = downloadUrl.trim()
+        if (!isAllowedGitHubUrl(cleanUrl)) {
+            return@withContext Result.failure(
+                SecurityException("Only verified HTTPS GitHub download URLs are allowed.")
+            )
+        }
+
+        val downloadClient = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+
+        updatesDir.mkdirs()
+        val tempFile = File(updatesDir, "kiddoflix-update.apk.tmp")
+        val finalFile = File(updatesDir, UPDATE_APK_FILE_NAME)
+        if (!NetworkSecurity.isPathWithin(tempFile, updatesDir) ||
+            !NetworkSecurity.isPathWithin(finalFile, updatesDir)
+        ) {
+            return@withContext Result.failure(SecurityException("Invalid update cache path."))
+        }
+
+        try {
+            val response = executeGitHubDownloadWithRedirects(downloadClient, cleanUrl)
+                ?: return@withContext Result.failure(
+                    IllegalStateException("Download blocked: redirect left verified GitHub hosts.")
+                )
+
+            response.use { res ->
+                if (!res.isSuccessful) {
+                    return@withContext Result.failure(
+                        IllegalStateException("GitHub download failed (HTTP ${res.code}).")
+                    )
+                }
+                val contentType = res.header("Content-Type")?.lowercase()?.substringBefore(';')?.trim().orEmpty()
+                if (contentType == "text/html" || contentType == "application/json") {
+                    return@withContext Result.failure(
+                        IllegalStateException("That link returned a web page instead of an APK file.")
+                    )
+                }
+
+                val body = res.body ?: return@withContext Result.failure(
+                    IllegalStateException("Received an empty APK file from GitHub.")
+                )
+                val serverTotal = body.contentLength()
+                val totalBytes = when {
+                    serverTotal > 0L -> serverTotal
+                    expectedSizeBytes > 0L -> expectedSizeBytes
+                    else -> -1L
+                }
+                if (totalBytes > MAX_APK_BYTES) {
+                    return@withContext Result.failure(
+                        IllegalStateException("APK exceeds the 150 MB safety limit.")
+                    )
+                }
+
+                var downloaded = 0L
+                var lastReportAt = 0L
+                FileOutputStream(tempFile, false).use { output ->
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            downloaded += read
+                            if (downloaded > MAX_APK_BYTES) {
+                                throw IllegalStateException("APK exceeds the 150 MB safety limit.")
+                            }
+                            output.write(buffer, 0, read)
+                            val now = System.currentTimeMillis()
+                            if (now - lastReportAt >= 120L) {
+                                lastReportAt = now
+                                onProgress(downloaded, totalBytes)
+                            }
+                        }
+                    }
+                }
+                onProgress(downloaded, if (totalBytes > 0L) totalBytes else downloaded)
+                if (finalFile.exists()) finalFile.delete()
+                if (!tempFile.renameTo(finalFile)) {
+                    tempFile.copyTo(finalFile, overwrite = true)
+                    tempFile.delete()
+                }
+                Result.success(finalFile)
+            }
+        } catch (ce: CancellationException) {
+            runCatching { tempFile.delete() }
+            throw ce
+        } catch (e: Exception) {
+            runCatching { tempFile.delete() }
+            Result.failure(e)
+        }
+    }
+
+    private fun executeGitHubDownloadWithRedirects(
+        client: OkHttpClient,
+        initialUrl: String
+    ): Response? {
+        var currentUrl = initialUrl
+        repeat(MAX_DOWNLOAD_REDIRECTS + 1) { hop ->
+            if (!isAllowedGitHubUrl(currentUrl)) return null
+            if (!NetworkSecurity.isSafePublicHttpsUrl(currentUrl, resolveDns = true)) return null
+            val request = Request.Builder()
+                .url(currentUrl)
+                .header("Accept", "application/octet-stream")
+                .header("User-Agent", "KiddoFlix-Android/1.0")
+                .get()
+                .build()
+            val response = client.newCall(request).execute()
+            if (response.code in REDIRECT_CODES && hop < MAX_DOWNLOAD_REDIRECTS) {
+                val location = response.header("Location")
+                response.close()
+                if (location.isNullOrBlank()) return null
+                currentUrl = runCatching { URI(currentUrl).resolve(location).toString() }.getOrNull()
+                    ?: return null
+            } else {
+                return response
+            }
+        }
+        return null
     }
 
     private fun fetchLatestFolderCommit(slug: String): Pair<String?, String?> {
@@ -274,8 +415,12 @@ class GitHubUpdateClient {
     }
 
     companion object {
+        const val UPDATE_APK_FILE_NAME = "kiddoflix-update.apk"
         private const val APK_DOWNLOAD_FOLDER = "APK_DOWNLOAD"
         private const val MAX_RESPONSE_BYTES = 512 * 1024 // 512 KB
+        private const val MAX_APK_BYTES = 150L * 1024L * 1024L // 150 MB
+        private const val MAX_DOWNLOAD_REDIRECTS = 5
+        private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
         private val SLUG_PART_REGEX = Regex("^[A-Za-z0-9._-]{1,100}$")
         private val ALLOWED_GITHUB_HOSTS = setOf(
             "github.com",
