@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KiddoFlix — Calm, Ad-Free Kids Video Player for Android</title>
+  <meta name="description" content="A cozy, parent-controlled Android video player for ages 3–6 with PIN protection, daily screen-time limits, bedtime locks, kid profiles, offline playback, and curated kids channels.">
+  <meta name="theme-color" content="#4A90E2">
+  <link rel="icon" type="image/jpeg" href="assets/icon.jpg">
+  <link rel="apple-touch-icon" href="assets/icon.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Sticky Navigation -->
+  <header class="site-header" id="top">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="KiddoFlix Home">
+        <img src="assets/icon.jpg" alt="KiddoFlix app icon" class="brand-icon" width="40" height="40">
+        <span class="brand-name">KiddoFlix</span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a href="#screenshots">Screenshots</a>
+        <a href="#features">Features</a>
+        <a href="#bedtime">Bedtime</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="Switch to dark theme" title="Toggle light / OLED dark theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <a href="https://github.com/tanojsaipraveen/KiddoFlix/raw/HEAD/APK_DOWNLOAD/app-debug.apk" class="btn btn-primary btn-sm nav-download">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Download APK</span>
+        </a>
+
+        <button type="button" class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-decor" aria-hidden="true">
+        <span class="sparkle sp-1"></span>
+        <span class="sparkle sp-2"></span>
+        <span class="sparkle sp-3"></span>
+        <span class="blob blob-blue"></span>
+        <span class="blob blob-yellow"></span>
+      </div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy reveal">
+          <div class="pill-badge">
+            <span class="badge-dot"></span>
+            Android App &bull; Free &bull; Parent Controlled
+          </div>
+          <h1>Calm, ad-free videos curated by parents.</h1>
+          <p class="hero-lead">
+            <strong>KiddoFlix</strong> is a cozy, preschool-friendly video player designed for ages 3–6.
+            Keep little ones safe with a 4-digit Parent PIN, separate kid profiles, daily screen-time limits,
+            bedtime locks, and offline playback—with zero surprise recommendations.
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="https://github.com/tanojsaipraveen/KiddoFlix/raw/HEAD/APK_DOWNLOAD/app-debug.apk" class="btn btn-primary btn-lg">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Download APK</span>
+            </a>
+            <a href="#screenshots" class="btn btn-secondary btn-lg">
+              <span>Explore Screenshots</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span>Android 7.0+ (API 24)</span>
+            <span class="meta-sep">&bull;</span>
+            <span>Light &amp; OLED Dark themes</span>
+            <span class="meta-sep">&bull;</span>
+            <span>In-app updates</span>
+          </div>
+        </div>
+
+        <div class="hero-visual reveal">
+          <div class="floating-chip chip-top-left" aria-hidden="true">
+            <span class="chip-icon blue">&#x1F6E1;&#xFE0F;</span>
+            <span>PIN Protected</span>
+          </div>
+          <div class="floating-chip chip-mid-right" aria-hidden="true">
+            <span class="chip-icon yellow">&#x23F1;&#xFE0F;</span>
+            <span>60 min / day</span>
+          </div>
+          <div class="floating-chip chip-bot-left" aria-hidden="true">
+            <span class="chip-icon coral">&#x2728;</span>
+            <span>Zero Ads</span>
+          </div>
+
+          <button type="button" class="hero-phone phone-frame" data-lightbox-index="0" aria-label="Open full-size Home screen screenshot">
+            <span class="phone-speaker" aria-hidden="true"></span>
+            <img src="assets/home-full.jpg" alt="KiddoFlix Home screen showing animated mascot banner, kid profiles, categories, and Continue Watching" class="phone-screen phone-screen-top">
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust / Highlight Strip -->
+    <section class="highlights-strip">
+      <div class="container strip-grid">
+        <div class="strip-item reveal">
+          <div class="strip-value">11+</div>
+          <div class="strip-label">Trusted Kids Channels Built In</div>
+        </div>
+        <div class="strip-item reveal">
+          <div class="strip-value">4-Digit</div>
+          <div class="strip-label">PIN Gate with Attempt Lockout</div>
+        </div>
+        <div class="strip-item reveal">
+          <div class="strip-value">100%</div>
+          <div class="strip-label">On-Device Settings &amp; Privacy</div>
+        </div>
+        <div class="strip-item reveal">
+          <div class="strip-value">Offline</div>
+          <div class="strip-label">Local Files &amp; Wi-Fi-Only Links</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Screenshots Showcase -->
+    <section class="section" id="screenshots">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">App Screenshots</div>
+          <h2>Take a peek inside KiddoFlix</h2>
+          <p>Tap any screen to view it full size and scroll through long parent control views.</p>
+        </div>
+
+        <div class="filter-bar reveal" role="tablist" aria-label="Filter screenshots">
+          <button type="button" class="filter-pill active" data-filter="all" role="tab" aria-selected="true">All Screens (8)</button>
+          <button type="button" class="filter-pill" data-filter="kids" role="tab" aria-selected="false">Kids Experience (4)</button>
+          <button type="button" class="filter-pill" data-filter="parents" role="tab" aria-selected="false">Parent Controls (4)</button>
+        </div>
+
+        <div class="carousel-wrap">
+          <button type="button" class="carousel-nav prev" id="carouselPrev" aria-label="Scroll screenshots left">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+
+          <div class="shots-track" id="shotsTrack">
+            <article class="shot-card" data-group="kids">
+              <button type="button" class="phone-frame shot-phone" data-lightbox-index="0" aria-label="Inspect Home screen screenshot">
+                <span class="phone-speaker" aria-hidden="true"></span>
+                <img src="assets/home-full.jpg" alt="KiddoFlix Home screen with profiles, search, mascot banner, categories, and continue watching" loading="lazy" class="phone-screen phone-screen-top">
+                <span class="zoom-badge">Tap to view full</span>
+              </button>
+              <div class="shot-meta">
+                <span class="shot-tag kids">Kids</span>
+                <h3>Home Screen</h3>
+                <p>Profile switcher, animated mascot banner, categories &amp; Continue Watching shelf.</p>
+              </div>
+            </article>
+
+            <article class="shot-card" data-group="kids">
+              <button type="button" class="phone-frame shot-phone" data-lightbox-index="1" aria-label="Inspect Kids Browse screenshot">
+                <span class="phone-speaker" aria-hidden="true"></span>
+                <img src="assets/browse.jpg" alt="KiddoFlix Kids Browse screen with 11 trusted channels and category filter pills" loading="lazy" class="phone-screen">
+                <span class="zoom-badge">Tap to view full</span>
+              </button>
+              <div class="shot-meta">
+                <span class="shot-tag kids">Kids</span>
+                <h3>Kids Browse</h3>
+                <p>11 trusted kids channels with category pills, search, Play &amp; Save buttons.</p>
+              </div>
+            </article>
+
+            <article class="shot-card" data-group="kids">
+              <button type="button" class="phone-frame shot-phone" data-lightbox-index="2" aria-label="Inspect My Videos screenshot">
+                <span class="phone-speaker" aria-hidden="true"></span>
+                <img src="assets/my-videos.jpg" alt="KiddoFlix My Videos library with All and Favorites toggle, search bar, and video cards" loading="lazy" class="phone-screen">
+                <span class="zoom-badge">Tap to view full</span>
+              </button>
+              <div class="shot-meta">
+                <span class="shot-tag kids">Kids</span>
+                <h3>My Videos</h3>
+                <p>Curated video shelf with instant search, Favorites filter &amp; category chips.</p>
+              </div>
+            </article>
+
+            <article class="shot-card" data-group="kids">
+              <button type="button" class="phone-frame shot-phone" data-lightbox-index="3" aria-label="Inspect Offline Downloads screenshot">
+                <span class="phone-speaker" aria-hidden="true"></span>
+                <img src="assets/downloads.jpg" alt="KiddoFlix Offline Downloads screen showing private app storage and local import buttons" loading="lazy" class="phone-screen">
+                <span class="zoom-badge">Tap to view full</span>
+              </button>
+              <div class="shot-meta">
+                <span class="shot-tag kids">Kids</span>
+                <h3>Offline Downloads</h3>
+                <p>Import local videos or authorized HTTPS direct links for Wi-Fi-free trips.</p>
+              </div>
+            </article>
+
+            <article class="shot-card" data-group="parents">
+              <button type="button" class="phone-frame shot-phone" data-lightbox-index="4" aria-label="Inspect Parent PIN Gate screenshot">
+                <span class="phone-speaker" aria-hidden="true"></span>
+                <img src="assets/pin-gate.jpg" alt="KiddoFlix Grown-Ups Only 4-digit PIN gate" loading="lazy" class="phone-screen">
+                <span class="zoom-badge">Tap to view full</span>
+              </button>
+              <div class="shot-meta">
+                <span class="shot-tag parents">Parents</span>
+                <h3>Grown-Ups Only PIN Gate</h3>
+                <p>Protects all settings, downloads, and deletions behind a salted 4-digit PIN.</p>
+              </div>
+            </article>
+
+            <article class="shot-card" data-group="parents">
+              <button type="button" class="phone-frame shot-phone" data-lightbox-index="5" aria-label="Inspect Parent Dashboard screenshot">
+                <span class="phone-speaker" aria-hidden="true"></span>
+                <img src="assets/parent-dashboard.jpg" alt="KiddoFlix Parent Dashboard showing Kid Profiles, Appearance theme switcher, and Screen Time chart" loading="lazy" class="phone-screen phone-screen-top">
+                <span class="zoom-badge">Tap to view full</span>
+              </button>
+              <div class="shot-meta">
+                <span class="shot-tag parents">Parents</span>
+                <h3>Profiles &amp; Screen Time</h3>
+                <p>Manage siblings, switch Light/OLED Dark theme, set daily limits &amp; 7-day chart.</p>
+              </div>
+            </article>
+
+            <article class="shot-card" data-group="parents">
+              <button type="button" class="phone-frame shot-phone" data-lightbox-index="6" aria-label="Inspect Bedtime and Safety screenshot">
+                <span class="phone-speaker" aria-hidden="true"></span>
+                <img src="assets/safety-bedtime.jpg" alt="KiddoFlix Safety and Playback toggles, bedtime schedule, and custom Browse channels" loading="lazy" class="phone-screen">
+                <span class="zoom-badge">Tap to view full</span>
+              </button>
+              <div class="shot-meta">
+                <span class="shot-tag parents">Parents</span>
+                <h3>Bedtime &amp; Safety</h3>
+                <p>Schedule quiet hours, Wi-Fi-only downloads, External Links lock &amp; Screen Pinning.</p>
+              </div>
+            </article>
+
+            <article class="shot-card" data-group="parents">
+              <button type="button" class="phone-frame shot-phone" data-lightbox-index="7" aria-label="Inspect Widget, Playlists and Categories screenshot">
+                <span class="phone-speaker" aria-hidden="true"></span>
+                <img src="assets/widget-playlists.jpg" alt="KiddoFlix Home Screen Widget mode selector, Manage Playlists, and Manage Categories" loading="lazy" class="phone-screen">
+                <span class="zoom-badge">Tap to view full</span>
+              </button>
+              <div class="shot-meta">
+                <span class="shot-tag parents">Parents</span>
+                <h3>Widget, Playlists &amp; Categories</h3>
+                <p>Configure the snapping Home widget, organize playlists &amp; customize categories.</p>
+              </div>
+            </article>
+          </div>
+
+          <button type="button" class="carousel-nav next" id="carouselNext" aria-label="Scroll screenshots right">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Storybook Feature Banner -->
+    <section class="section section-tight">
+      <div class="container">
+        <div class="story-card reveal">
+          <div class="story-media">
+            <img src="assets/hero-banner.jpg" alt="Friendly KiddoFlix TV mascot and waving bear illustration" loading="lazy">
+          </div>
+          <div class="story-copy">
+            <div class="eyebrow">Built for ages 3–6</div>
+            <h2>Big friendly buttons. Zero distractions.</h2>
+            <p>
+              Every corner of KiddoFlix uses soft storybook colors, generous tap targets, and calm motion
+              so toddlers can pick a favorite rhyme or story independently—while parents keep complete peace of mind.
+            </p>
+            <ul class="story-list">
+              <li><span class="check-dot">&#10003;</span> No ads, no shorts feed, no open web browsing</li>
+              <li><span class="check-dot">&#10003;</span> Share links straight from YouTube into KiddoFlix</li>
+              <li><span class="check-dot">&#10003;</span> Searchable library manager built for huge collections</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full Features Grid -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">All Features</div>
+          <h2>Everything parents need in one cozy app</h2>
+          <p>Thoughtfully built for everyday routines—morning cartoons, car trips, and quiet bedtime wind-downs.</p>
+        </div>
+
+        <div class="features-grid">
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-blue">&#x1F510;</div>
+            <h3>Parent PIN Protection</h3>
+            <p>Secure Grown-Ups Only gate hashed with PBKDF2-SHA256, failed-attempt lockout cooldown, and math-gated PIN reset.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-lavender">&#x1F468;&#x200D;&#x1F469;&#x200D;&#x1F467;&#x200D;&#x1F466;</div>
+            <h3>Multiple Kid Profiles</h3>
+            <p>Create separate profiles for siblings—each with their own avatar, favorites, watch history, continue-watching row, and daily limit.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-yellow">&#x23F1;&#xFE0F;</div>
+            <h3>Daily Screen-Time Limits</h3>
+            <p>Set daily allowances with a simple slider, track usage on a 7-day activity chart, and reset today's timer in one tap.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-mint">&#x1F3B5;</div>
+            <h3>Finish Current Video</h3>
+            <p>No sudden mid-song cutoffs—optionally let the current rhyme or story finish gracefully before starting the daily break.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-coral">&#x1F319;</div>
+            <h3>Bedtime Schedule Lock</h3>
+            <p>Automatically lock playback during custom quiet hours (like 8:00 PM to 7:00 AM) with a calm moonlit sleep screen.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-blue">&#x1F9ED;</div>
+            <h3>Trusted Kids Channels</h3>
+            <p>Browse 11 curated kids channels right out of the box, hide channels you don't want, or add your own custom YouTube channels.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-green">&#x2708;&#xFE0F;</div>
+            <h3>Offline Playback &amp; Import</h3>
+            <p>Import MP4 files directly from your device or queue authorized HTTPS video links with Wi-Fi-only download protection.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-yellow">&#x1F4DA;</div>
+            <h3>Playlists &amp; Categories</h3>
+            <p>Organize videos into color-coded categories and playlists like &ldquo;Bedtime Songs&rdquo; or &ldquo;Morning Cartoons&rdquo; with instant search.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-lavender">&#x1F4F1;</div>
+            <h3>PiP &amp; Screen Pinning</h3>
+            <p>Watch fullscreen or in Picture-in-Picture, and toggle Android Screen Pinning (Lock Mode) so little hands stay inside KiddoFlix.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-mint">&#x1F9E9;</div>
+            <h3>Snapping Home Widget</h3>
+            <p>Swipe vertically between video thumbnails right from your Android home screen—showing All Videos or Favorites Only.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-coral">&#x1F3A8;</div>
+            <h3>Light &amp; OLED Dark Mode</h3>
+            <p>Choose cozy storybook Light, battery-saving true-black OLED Dark, or follow your phone's system theme automatically.</p>
+          </div>
+
+          <div class="feature-card reveal">
+            <div class="feature-icon tone-blue">&#x1F504;</div>
+            <h3>Automatic In-App Updates</h3>
+            <p>Checks for new releases automatically on launch, downloads updates right inside KiddoFlix, and verifies the package before installing.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bedtime Callout Band -->
+    <section class="section" id="bedtime">
+      <div class="container">
+        <div class="bedtime-card reveal">
+          <div class="bedtime-copy">
+            <div class="eyebrow eyebrow-light">Peaceful Evenings</div>
+            <h2>Gentle wind-downs when bedtime rolls around</h2>
+            <p>
+              Set start and wake hours once and let KiddoFlix handle the rest. Combine Bedtime Lock with
+              <strong>Finish Current Video</strong> and OLED Dark mode for calmer evenings and fewer tears when it's time to sleep.
+            </p>
+            <div class="bedtime-pills">
+              <span>Custom start &amp; wake hours</span>
+              <span>True-black night palette</span>
+              <span>Parent PIN override anytime</span>
+            </div>
+          </div>
+          <div class="bedtime-media">
+            <img src="assets/bedtime-moon.jpg" alt="Peaceful bedtime moon illustration used in KiddoFlix" loading="lazy">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Step Install Guide -->
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">Quick Setup</div>
+          <h2>Get started in 3 easy steps</h2>
+          <p>Free direct Android APK install—no account, no login, and no credit card needed.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card reveal">
+            <div class="step-num">1</div>
+            <h3>Download the APK</h3>
+            <p>Tap <strong>Download APK</strong> below on your Android phone or tablet (Android 7.0 or newer).</p>
+          </div>
+          <div class="step-card reveal">
+            <div class="step-num">2</div>
+            <h3>Allow &amp; Install</h3>
+            <p>Open the downloaded file. If prompted, allow installs from your browser once and tap <strong>Install</strong>.</p>
+          </div>
+          <div class="step-card reveal">
+            <div class="step-num">3</div>
+            <h3>Set Your Parent PIN</h3>
+            <p>Launch KiddoFlix, create kid profiles, choose daily screen-time limits, and add your child's favorite shows.</p>
+          </div>
+        </div>
+
+        <div class="install-cta-box reveal">
+          <div class="install-cta-text">
+            <img src="assets/icon.jpg" alt="" class="install-icon" width="52" height="52" aria-hidden="true">
+            <div>
+              <h3>Ready to try KiddoFlix?</h3>
+              <p>Latest Android build &bull; Direct APK download &bull; Automatic in-app update checks built in.</p>
+            </div>
+          </div>
+          <a href="https://github.com/tanojsaipraveen/KiddoFlix/raw/HEAD/APK_DOWNLOAD/app-debug.apk" class="btn btn-primary btn-lg">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Download APK</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section class="section section-tight" id="faq">
+      <div class="container faq-container">
+        <div class="section-head reveal">
+          <div class="eyebrow">Questions &amp; Privacy</div>
+          <h2>Good things parents want to know</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item reveal" open>
+            <summary>Are there any ads, accounts, or tracking inside KiddoFlix?</summary>
+            <p>No. KiddoFlix requires no sign-up or login, includes no ad SDKs, and keeps your Parent PIN, kid profiles, playlists, and watch history stored locally on your device.</p>
+          </details>
+          <details class="faq-item reveal">
+            <summary>Can KiddoFlix download YouTube videos for offline viewing?</summary>
+            <p>No—YouTube videos stream strictly through the official embedded player. For offline trips without Wi-Fi, you can import video files already saved on your device or add authorized direct HTTPS video links.</p>
+          </details>
+          <details class="faq-item reveal">
+            <summary>How do app updates work?</summary>
+            <p>KiddoFlix automatically checks for a newer version when it opens (or anytime from <strong>Parents &rarr; App Updates</strong>). Updates download inside the app with package verification and launch Android's built-in installer prompt.</p>
+          </details>
+          <details class="faq-item reveal">
+            <summary>What Android devices are supported?</summary>
+            <p>Phones, foldables, and tablets running Android 7.0 (API 24) and above. Tablets and wide screens automatically switch to an adaptive side navigation rail and multi-column grids.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.jpg" alt="KiddoFlix icon" class="brand-icon" width="36" height="36">
+        <div>
+          <strong>KiddoFlix</strong>
+          <p>Calm, ad-free videos curated by parents.</p>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="#screenshots">Screenshots</a>
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/tanojsaipraveen/KiddoFlix/raw/HEAD/APK_DOWNLOAD/app-debug.apk">Download APK</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Full-Screen Lightbox Modal for Inspecting Screenshots (including tall scroll views) -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle" hidden>
+    <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
+    <div class="lightbox-dialog">
+      <div class="lightbox-header">
+        <div>
+          <h3 id="lightboxTitle">Screen</h3>
+          <p id="lightboxDesc"></p>
+        </div>
+        <button type="button" class="icon-btn lightbox-close" id="lightboxClose" aria-label="Close screenshot viewer">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="lightbox-body">
+        <button type="button" class="carousel-nav lightbox-nav prev" id="lightboxPrev" aria-label="Previous screenshot">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="lightbox-scroll">
+          <img id="lightboxImg" src="assets/home-full.jpg" alt="">
+        </div>
+        <button type="button" class="carousel-nav lightbox-nav next" id="lightboxNext" aria-label="Next screenshot">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+      <div class="lightbox-hint">Scroll vertically inside tall screens &bull; Use arrow keys to browse</div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
