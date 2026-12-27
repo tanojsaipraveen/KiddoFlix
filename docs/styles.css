@@ -1124,24 +1124,35 @@ a { color: inherit; text-decoration: none; }
   }
 }
 
-/* Big Screen & Ultrawide Optimization */
-@media (min-width: 1100px) {
+/* Desktop Mode (900px+, including Chrome's 980px Desktop Site) & Big Screens */
+@media (min-width: 900px) {
   .hero {
-    padding: 76px 0 80px;
+    padding: 64px 0 72px;
   }
 
   .hero-grid {
-    grid-template-columns: 1.2fr 0.8fr;
-    gap: 64px;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 44px;
+    text-align: left;
+  }
+
+  .hero-lead {
+    margin-inline: 0;
+  }
+
+  .hero-cta-row,
+  .hero-meta,
+  .bedtime-pills {
+    justify-content: flex-start;
   }
 
   .hero-shot {
-    width: 344px;
+    width: min(320px, 31vw);
   }
 
-  .chip-top-left { top: 56px; left: 8px; }
-  .chip-mid-right { right: 8px; }
-  .chip-bot-left { bottom: 60px; left: 16px; }
+  .chip-top-left { top: 44px; left: 0; }
+  .chip-mid-right { right: -4px; }
+  .chip-bot-left { bottom: 48px; left: 4px; }
 
   .carousel-nav.prev,
   .carousel-nav.next {
@@ -1151,7 +1162,7 @@ a { color: inherit; text-decoration: none; }
   .shots-track {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 28px 24px;
+    gap: 24px 18px;
     overflow: visible;
     padding: 8px 0 8px;
   }
@@ -1161,13 +1172,68 @@ a { color: inherit; text-decoration: none; }
     width: 100%;
   }
 
-  .features-grid {
+  .strip-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 20px;
+  }
+
+  .story-card {
+    grid-template-columns: 1.05fr 0.95fr;
+    text-align: left;
+  }
+
+  .story-list li {
+    justify-content: flex-start;
+  }
+
+  .features-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .bedtime-card {
+    grid-template-columns: 1.15fr 0.85fr;
+    text-align: left;
+    padding: 40px 44px;
+  }
+
+  .steps-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .install-cta-box {
+    flex-wrap: nowrap;
+  }
+
+  .install-cta-text {
+    min-width: 0;
+    flex: 1;
   }
 
   .lightbox-dialog {
     width: min(860px, 90vw);
+  }
+}
+
+@media (min-width: 1200px) {
+  .hero {
+    padding: 76px 0 80px;
+  }
+
+  .hero-grid {
+    gap: 64px;
+  }
+
+  .hero-shot {
+    width: 344px;
+  }
+
+  .shots-track {
+    gap: 28px 24px;
+  }
+
+  .features-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
   }
 }
 
@@ -1202,8 +1268,8 @@ a { color: inherit; text-decoration: none; }
   }
 }
 
-/* Responsive */
-@media (max-width: 980px) {
+/* Tablet Portrait (721px–899px) */
+@media (max-width: 899px) {
   .hero-grid,
   .story-card,
   .bedtime-card {
@@ -1222,6 +1288,7 @@ a { color: inherit; text-decoration: none; }
   .chip-bot-left { left: 6%; }
 }
 
+/* Mobile (<= 720px) */
 @media (max-width: 720px) {
   .nav-download { display: none; }
   .mobile-menu-btn { display: inline-flex; }
