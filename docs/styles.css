@@ -91,7 +91,7 @@ img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 
 .container {
-  width: min(1160px, calc(100% - 40px));
+  width: min(1360px, calc(100% - 56px));
   margin-inline: auto;
 }
 
@@ -356,7 +356,7 @@ a { color: inherit; text-decoration: none; }
 
 .meta-sep { opacity: 0.5; }
 
-/* Hero Phone Mockup */
+/* Frameless Screenshot Styling */
 .hero-visual {
   position: relative;
   display: flex;
@@ -365,50 +365,42 @@ a { color: inherit; text-decoration: none; }
   padding: 16px 0;
 }
 
-.phone-frame {
+.shot-frame {
   position: relative;
   display: block;
-  background: #1C2329;
-  padding: 11px;
-  border-radius: 36px;
-  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: var(--surface);
+  padding: 0;
+  border-radius: 24px;
+  border: 1px solid var(--outline);
   box-shadow: var(--shadow-lg);
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.2s ease;
 }
 
-.phone-speaker {
-  position: absolute;
-  top: 17px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 56px;
-  height: 5px;
-  border-radius: 99px;
-  background: rgba(15, 20, 24, 0.65);
-  z-index: 3;
+.shot-frame:hover {
+  border-color: var(--primary);
 }
 
-.phone-screen {
+.shot-img {
   width: 100%;
   height: 100%;
+  display: block;
   object-fit: cover;
-  border-radius: 26px;
   background: var(--surface-alt);
 }
 
-.phone-screen-top {
+.shot-img-top {
   object-position: top center;
 }
 
-.hero-phone {
-  width: min(300px, 82vw);
+.hero-shot {
+  width: min(320px, 84vw);
   aspect-ratio: 9 / 19.3;
   animation: gentleFloat 5.2s ease-in-out infinite;
 }
 
-.hero-phone:hover {
+.hero-shot:hover {
   animation-play-state: paused;
   transform: translateY(-6px) scale(1.015);
 }
@@ -600,18 +592,18 @@ a { color: inherit; text-decoration: none; }
   display: none;
 }
 
-.shot-phone {
+.gallery-shot {
   width: 100%;
   aspect-ratio: 9 / 19.2;
 }
 
-.shot-phone:hover {
+.gallery-shot:hover {
   transform: translateY(-6px);
 }
 
 .zoom-badge {
   position: absolute;
-  bottom: 20px;
+  bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 12px;
@@ -626,8 +618,8 @@ a { color: inherit; text-decoration: none; }
   white-space: nowrap;
 }
 
-.shot-phone:hover .zoom-badge,
-.shot-phone:focus-visible .zoom-badge {
+.gallery-shot:hover .zoom-badge,
+.gallery-shot:focus-visible .zoom-badge {
   opacity: 1;
 }
 
@@ -1124,11 +1116,89 @@ a { color: inherit; text-decoration: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal, .hero-phone, .floating-chip, .sparkle {
+  .reveal, .hero-shot, .floating-chip, .sparkle {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+/* Big Screen & Ultrawide Optimization */
+@media (min-width: 1100px) {
+  .hero {
+    padding: 76px 0 80px;
+  }
+
+  .hero-grid {
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 64px;
+  }
+
+  .hero-shot {
+    width: 344px;
+  }
+
+  .chip-top-left { top: 56px; left: 8px; }
+  .chip-mid-right { right: 8px; }
+  .chip-bot-left { bottom: 60px; left: 16px; }
+
+  .carousel-nav.prev,
+  .carousel-nav.next {
+    display: none;
+  }
+
+  .shots-track {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 28px 24px;
+    overflow: visible;
+    padding: 8px 0 8px;
+  }
+
+  .shot-card {
+    flex: initial;
+    width: 100%;
+  }
+
+  .features-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .lightbox-dialog {
+    width: min(860px, 90vw);
+  }
+}
+
+@media (min-width: 1520px) {
+  .container {
+    width: min(1480px, calc(100% - 88px));
+  }
+
+  .section {
+    padding: 88px 0;
+  }
+
+  .hero-shot {
+    width: 368px;
+  }
+
+  .hero-lead {
+    font-size: 1.2rem;
+    max-width: 620px;
+  }
+
+  .shots-track {
+    gap: 34px 28px;
+  }
+
+  .story-copy {
+    padding: 52px 52px;
+  }
+
+  .bedtime-card {
+    padding: 56px 60px;
   }
 }
 
